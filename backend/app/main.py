@@ -5,10 +5,11 @@ from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import analyses, data_quality, explain, health, metrics
+from app.api.routes import analyses, ask, data_quality, explain, health, metrics
 from app.core.config import REPO_ROOT
 from app.core.db import StoreNotReady, current_dates
 from app.core.errors import InvalidRequest, OutOfScope
+from app.llm.client import LLMNotConfigured
 
 app = FastAPI(title="Kestrel Control Tower")
 app.include_router(health.router)
@@ -16,6 +17,7 @@ app.include_router(metrics.router)
 app.include_router(data_quality.router)
 app.include_router(analyses.router)
 app.include_router(explain.router)
+app.include_router(ask.router)
 
 
 def _error(status: int, error: str, message: str) -> JSONResponse:
@@ -42,6 +44,11 @@ def _out_of_scope(_: Request, e: OutOfScope) -> JSONResponse:
 @app.exception_handler(StoreNotReady)
 def _no_store(_: Request, e: StoreNotReady) -> JSONResponse:
     return _error(503, "no_store", str(e))
+
+
+@app.exception_handler(LLMNotConfigured)
+def _no_llm(_: Request, e: LLMNotConfigured) -> JSONResponse:
+    return _error(503, "llm_not_configured", str(e))
 
 
 @app.exception_handler(HTTPException)
