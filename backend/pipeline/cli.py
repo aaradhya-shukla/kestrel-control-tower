@@ -3,9 +3,12 @@
 import argparse
 import os
 import sys
+import threading
 
 from app.core.config import get_settings
-from pipeline.build import BuildError, build
+from pipeline.build import BuildError, build, rebuild
+from pipeline.ingest.freight import ingest_freight
+from pipeline.ingest.freight_client import FreightClient, FreightError
 
 
 def _build() -> bool:
@@ -23,6 +26,32 @@ def _build() -> bool:
         return False
     print(
         f"built {result.path} ({result.raw_rows:,} raw rows) in {result.seconds:.1f}s", flush=True
+    )
+    return True
+
+
+def ingest_and_rebuild(client: FreightClient | None = None) -> bool:
+    """Ingest freight, then rebuild the store so the running API sees the invoices (the store is
+    versioned, so no restart). One line of output either way; details are in the run log."""
+    settings = get_settings()
+    if not settings.partner_api_key:
+        print("kestrel: freight not loaded: PARTNER_API_KEY not set", file=sys.stderr)
+        return False
+    client = client or FreightClient(settings.partner_api_url, settings.partner_api_key)
+    try:
+        result = ingest_freight(settings.data_dir, client)
+        built = rebuild(settings.data_dir)
+    except (FreightError, BuildError) as e:
+        print(f"kestrel: freight ingest failed: {e}", file=sys.stderr)
+        return False
+    except Exception as e:  # noqa: BLE001 - one line, details in the run log
+        print(f"kestrel: freight ingest failed: {type(e).__name__}: {e}", file=sys.stderr)
+        return False
+    print(
+        f"freight: {result.invoices:,} invoices in {result.pages} pages"
+        f"{' (resumed)' if result.resumed_from else ''}, {result.total:,} held; "
+        f"store rebuilt in {built.seconds:.1f}s",
+        flush=True,
     )
     return True
 
@@ -45,13 +74,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         if not _build():
             return 1
+        if get_settings().partner_api_key:
+            # freight is background work: the API opens now, the tile says "first load in progress"
+            threading.Thread(target=ingest_and_rebuild, name="freight", daemon=True).start()
         import uvicorn
 
         uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload)
         return 0
 
-    print(f"kestrel ingest {args.source}: not implemented yet", file=sys.stderr)
-    return 2
+    return 0 if ingest_and_rebuild() else 1
 
 
 if __name__ == "__main__":

@@ -24,6 +24,8 @@ RAW_TABLES = {
     "deliveries",
     "inventory_snapshots",
     "returns_credit_notes",
+    "freight_invoices",  # from ingest.sqlite, empty before the first freight ingest
+    "carriers",
 }
 
 

@@ -9,17 +9,28 @@ router = APIRouter(tags=["health"])
 
 
 def freight_status(partner_api_key: str | None, runs: list[dict]) -> dict:
-    """What the freight tile should say. The ingest itself arrives in step 4."""
+    """What the freight tile should say, from the freight runs in the run log."""
     if not partner_api_key:
         return {"loaded": False, "message": "freight not loaded: PARTNER_API_KEY not set"}
     freight_runs = [r for r in runs if r["source"] == "freight"]
+    done = next((r for r in freight_runs if r["status"] == "succeeded"), None)
     if not freight_runs:
-        return {"loaded": False, "message": "freight not loaded: ingest not built yet"}
+        return {"loaded": False, "message": "freight not loaded: no ingest has run yet"}
     last = freight_runs[0]
+    if last["status"] == "running":
+        if done:
+            return {"loaded": True, "message": f"loaded {done['finished_at']}; refreshing"}
+        return {"loaded": False, "message": "first load in progress"}
     if last["status"] != "succeeded":
+        reason = (
+            "partner API rejected PARTNER_API_KEY"
+            if "rejected PARTNER_API_KEY" in (last["error"] or "")
+            else "partner API unreachable"
+        )
+        stale = f"; showing the load from {done['finished_at']}" if done else ""
         return {
-            "loaded": False,
-            "message": f"partner API unreachable, last attempt {last['started_at']}",
+            "loaded": done is not None,
+            "message": f"{reason}, last attempt {last['started_at']}{stale}",
         }
     return {"loaded": True, "message": f"loaded {last['finished_at']}", "rows": last["rows"]}
 

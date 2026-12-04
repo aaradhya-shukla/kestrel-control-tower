@@ -77,12 +77,31 @@ def _columns(src: sqlite3.Connection, table: str) -> list[tuple[str, str, str]]:
     return cols + list(DERIVED.get(table, ()))
 
 
+# Ingested sources (DATA_DIR/ingest.sqlite), loaded into raw on every build; may be empty.
+INGEST_TABLES = ("freight_invoices", "carriers")
+
+
 def load_raw(con: duckdb.DuckDBPyConnection, sqlite_path: Path, work_dir: Path) -> int:
     """Create raw.<table> for every source table. Returns the total row count."""
+    return load_tables(con, sqlite_path, TABLES, work_dir)
+
+
+def load_ingest(con: duckdb.DuckDBPyConnection, ingest_path: Path, work_dir: Path) -> int:
+    """Create raw.freight_invoices and raw.carriers from ingest.sqlite (empty before the first
+    freight ingest). The ingest schema is created first if the file has never held freight."""
+    from pipeline.ingest.freight import connect as connect_freight
+
+    connect_freight(ingest_path.parent).close()  # ensures the tables exist, empty or not
+    return load_tables(con, ingest_path, INGEST_TABLES, work_dir)
+
+
+def load_tables(
+    con: duckdb.DuckDBPyConnection, sqlite_path: Path, tables: tuple[str, ...], work_dir: Path
+) -> int:
     src = sqlite3.connect(f"file:{sqlite_path}?mode=ro", uri=True)
     total = 0
     try:
-        for table in TABLES:
+        for table in tables:
             cols = _columns(src, table)
             select = ", ".join(f'{expr} AS "{c}"' for c, _, expr in cols)
             path = work_dir / f"{table}.load.csv"

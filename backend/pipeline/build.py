@@ -16,8 +16,8 @@ import duckdb
 
 from app.core import db as store
 from app.core.config import get_settings
-from pipeline.ingest.run_log import record_run
-from pipeline.load_sqlite import load_raw
+from pipeline.ingest.run_log import INGEST_DB_NAME, record_run
+from pipeline.load_sqlite import load_ingest, load_raw
 
 SOURCE_NAME = "kestrel_ops.db"
 SQL_DIR = Path(__file__).parent / "sql"
@@ -108,6 +108,7 @@ def build_duckdb(
     try:
         con.execute("CREATE SCHEMA raw")
         raw_rows = load_raw(con, sqlite_path, data_dir)
+        load_ingest(con, data_dir / INGEST_DB_NAME, data_dir)  # freight, empty until ingested
         for layer in LAYERS:
             con.execute(f"CREATE SCHEMA {layer}")
             for sql_file in sorted((SQL_DIR / layer).glob("*.sql")):
@@ -146,3 +147,15 @@ def build(pack_path: str | None, data_dir: Path, shown_as: str | None = None) ->
             raise
         run.rows = result.raw_rows
     return BuildResult(result.path, time.perf_counter() - started, result.raw_rows)
+
+
+def rebuild(data_dir: Path) -> BuildResult:
+    """Rebuild the store from the database already copied into DATA_DIR, e.g. after a freight
+    ingest, so the new invoices reach the running API (versioned store, no restart)."""
+    copied = data_dir / SOURCE_NAME
+    if not copied.is_file():
+        raise BuildError(f"no copied database at {copied}; run `kestrel build` first")
+    with record_run(data_dir, "rebuild") as run:
+        result = build_duckdb(copied, data_dir)
+        run.rows = result.raw_rows
+    return result
