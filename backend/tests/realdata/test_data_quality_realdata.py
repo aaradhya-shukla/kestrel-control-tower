@@ -34,3 +34,10 @@ def test_major_finding_counts(panel, finding_id, count, out_of):
 
 def test_partner_api_net_overstatement(panel):
     assert "₹18.45 cr overstated" in panel["F-09"]["summary"]  # raw: ₹18.79 cr
+
+
+def test_duplicate_outlets_by_gst(db):
+    dupes = {f["id"]: f for f in findings(db)}["KP-2211"]
+    # OUT00018 and OUT90118, both deleted; OUT00001's only "duplicates" are the test outlets
+    assert (dupes["count"], dupes["out_of"]) == (2, 721)
+    assert "(2 deleted)" in dupes["summary"]

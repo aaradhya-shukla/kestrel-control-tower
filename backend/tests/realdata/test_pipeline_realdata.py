@@ -51,3 +51,16 @@ def test_every_line_and_return_converts(db):
     assert one(
         db, "SELECT count(*) FROM clean.returns WHERE return_cases IS NULL OR return_eaches IS NULL"
     ) == (0,)
+
+
+def test_no_personal_columns_anywhere_in_the_real_store(db):
+    from tests.unit.test_clean import PERSONAL_COLUMNS
+
+    assert (
+        db.execute(
+            "SELECT table_schema, table_name, column_name FROM information_schema.columns "
+            "WHERE column_name IN (SELECT unnest(?))",
+            [sorted(PERSONAL_COLUMNS)],
+        ).fetchall()
+        == []
+    )

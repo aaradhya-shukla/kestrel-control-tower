@@ -32,6 +32,7 @@ differences are the 3 test outlets: the tracker figures match the raw tables exa
 | F-04 / F-34 | Quantity unit is per line. | Clean: 110,470 of 501,116 lines in EACH; `case_pack_at_order` 6–30, never null. | Every line converted to cases and eaches before summing (naive sum: 88.07% vs 85.88%). |
 | F-07 | Same city, two spellings. | Outlets: Bangalore 16 / Bengaluru 28; New Delhi 11 / Delhi 27. | Canonical mapping in clean; raw value kept as `raw_city`. |
 | F-14 | Short-reason codes are noise. | Every line is short; each carries one of 5 codes (~100k each) with the same average fill (75.7–75.9%). | Not used to explain changes. |
+| KP-2211 | Duplicate outlets in the master. | Two GST groups in the source: OUT00018 and OUT90118 (both deleted, a migration duplicate), and OUT00001 with all three test outlets (clones). Counted over real outlets: 2 of 721 share a GST number. | GST number is not stored; a `shares_gst_number` flag is computed at load over real outlets only. |
 | KP-2377 | Test outlets in production. | 3 outlets `TST00001–3`, 260 orders. | Excluded everywhere (D-03). |
 | KP-2402 | Return quantity sign is inconsistent. | Raw: 900 of 14,000 credit-note lines negative; clean: 870 of 13,686. | `abs()` then unit conversion; `return_qty_was_negative` kept. |
 | KP-2301 | Order header value does not reconcile (issue log). | Gross reconciles to lines on every order (0 differ by >₹1). The mismatch is in **net** value for PARTNER_API: see F-09. | Ticket can be re-pointed to F-09. |

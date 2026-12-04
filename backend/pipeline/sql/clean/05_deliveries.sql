@@ -1,4 +1,4 @@
--- Deliveries: test outlets removed; driver_name dropped (D-20).
+-- Deliveries: test outlets removed (driver_name never reaches the store, D-20).
 -- On-time uses delay_minutes only (D-05). Arrival timestamps are unreliable (F-02); they are
 -- parsed per vendor solely so the data-quality panel can report on them.
 --   TELEMATICS_A: '2025-01-04 10:24:00'
@@ -6,7 +6,7 @@
 -- Dispatch time drives the delivery period, so it uses strptime: a bad value fails the build.
 CREATE TABLE clean.deliveries AS
 SELECT
-    * EXCLUDE (driver_name),
+    *,
     dispatch_ts: strptime(dispatch_datetime, '%Y-%m-%d %H:%M:%S'),
     dispatch_date: CAST(strptime(dispatch_datetime, '%Y-%m-%d %H:%M:%S') AS DATE),
     planned_arrival_ts: try_strptime(planned_arrival, '%Y-%m-%d %H:%M:%S'),

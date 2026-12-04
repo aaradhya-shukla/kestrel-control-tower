@@ -162,19 +162,59 @@ def test_returns_absolute_and_converted_with_line_case_pack(built):
 # --- exclusions, flags, personal data, cities ---
 
 
-def test_personal_data_columns_absent_from_clean(built):
-    con = built({"outlets": OUTLETS})
-    assert columns(con, "outlets").isdisjoint(
-        {"contact_name", "contact_phone", "contact_email", "gst_number"}
-    )
-    assert "driver_name" not in columns(con, "deliveries")
-    personal = {"contact_name", "contact_phone", "contact_email", "gst_number", "driver_name"}
+PERSONAL_COLUMNS = {
+    "contact_name", "contact_phone", "contact_email", "gst_number",  # outlets
+    "driver_name",  # deliveries
+    "full_name", "reports_to",  # salespeople
+    "manager_name",  # warehouses
+    "regional_manager",  # regions
+}  # fmt: skip
+
+PERSONAL_SOURCE = {
+    "outlets": OUTLETS,
+    "deliveries": [{"delivery_id": 1, "order_id": 10, "telematics_vendor": "TELEMATICS_A",
+                    "dispatch_datetime": "2026-06-22 06:00:00", "driver_name": "Ravi"}],
+    "salespeople": [{"salesperson_id": 1, "employee_code": "KP2001", "full_name": "Priya Verma",
+                     "reports_to": "S Iyer"}],
+    "warehouses": [{"warehouse_id": 1, "warehouse_code": "WH01", "manager_name": "V Nair"}],
+    "regions": [{"region_id": 1, "region_name": "West", "regional_manager": "D Raghavan"}],
+    "orders": ORDERS,
+}  # fmt: skip
+
+
+def test_personal_data_exists_nowhere_in_the_store(built):
+    con = built(PERSONAL_SOURCE)
     leaked = con.execute(
-        "SELECT table_name, column_name FROM information_schema.columns "
-        "WHERE table_schema NOT IN ('raw') AND column_name IN (SELECT unnest(?))",
-        [sorted(personal)],
+        "SELECT table_schema, table_name, column_name FROM information_schema.columns "
+        "WHERE column_name IN (SELECT unnest(?))",
+        [sorted(PERSONAL_COLUMNS)],
     ).fetchall()
-    assert leaked == []
+    assert leaked == []  # raw included
+    values = {"Ravi", "Priya Verma", "S Iyer", "V Nair", "D Raghavan", "a@x", "G"}
+    for schema, table, column in con.execute(
+        "SELECT table_schema, table_name, column_name FROM information_schema.columns "
+        "WHERE data_type = 'VARCHAR' AND table_schema IN ('raw', 'clean', 'marts')"
+    ).fetchall():
+        found = con.execute(
+            f'SELECT count(*) FROM {schema}.{table} WHERE "{column}" IN (SELECT unnest(?))',
+            [sorted(values)],
+        ).fetchone()[0]
+        assert found == 0, f"{schema}.{table}.{column} holds personal data"
+
+
+def test_gst_number_reduced_to_a_duplicate_flag(built):
+    outlets = [
+        {"outlet_id": 1, "outlet_code": "OUT00001", "gst_number": "27AAA"},
+        {"outlet_id": 2, "outlet_code": "OUT00002", "gst_number": "27AAA"},
+        {"outlet_id": 3, "outlet_code": "OUT00003", "gst_number": "29BBB"},
+        {"outlet_id": 4, "outlet_code": "OUT00004", "gst_number": None},
+        {"outlet_id": 5, "outlet_code": "OUT00005", "gst_number": "07CCC"},
+        {"outlet_id": 9, "outlet_code": "TST00001", "gst_number": "07CCC"},  # test clone of 5
+    ]
+    con = built({"outlets": outlets})
+    assert con.execute(
+        "SELECT outlet_id, shares_gst_number FROM clean.outlets ORDER BY 1"
+    ).fetchall() == [(1, True), (2, True), (3, False), (4, False), (5, False)]
 
 
 def test_test_outlets_and_their_rows_excluded(built):

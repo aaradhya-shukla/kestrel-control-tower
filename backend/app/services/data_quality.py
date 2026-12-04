@@ -233,6 +233,15 @@ FINDINGS = [
         "Excluded everywhere, with all their orders.",
     ),
     Finding(
+        "KP-2211",
+        "Duplicate outlets sharing a GST number",
+        """SELECT count(*) FILTER (WHERE shares_gst_number), count(*),
+                  count(*) FILTER (WHERE shares_gst_number AND is_deleted) AS deleted
+           FROM clean.outlets""",
+        "{count} of {out_of:,} outlets share a GST number with another ({deleted} deleted)",
+        "Kept as separate outlets; only the duplicate flag is stored, not the GST number.",
+    ),
+    Finding(
         "KP-2402",
         "Return quantities with the wrong sign",
         "SELECT count(*) FILTER (WHERE return_qty_was_negative), count(*) FROM clean.returns",

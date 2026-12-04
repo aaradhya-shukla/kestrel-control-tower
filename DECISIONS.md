@@ -15,7 +15,9 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
   and tested). A new path per build makes the next request see it with no restart; old stores
   are deleted after a 10-minute grace period.
 - Clean converts every order line to cases and eaches, removes test outlets and everything
-  attached to them, flags closed/deleted outlets, drops personal data, canonicalises cities.
+  attached to them, flags closed/deleted outlets, canonicalises cities. Personal data (contact
+  details, GST number, driver, salesperson and manager names) is never loaded, raw included;
+  the GST number survives only as a duplicate-outlet flag.
 - Six governed metrics in `registry.yaml`, one SQL template each: fill rate (cases, headline;
   eaches beside it), on-time, in-full, OTIF with an 80–95% tolerance sensitivity table, and
   excursions per 100 chilled deliveries. One service applies period, scope, filters and one
