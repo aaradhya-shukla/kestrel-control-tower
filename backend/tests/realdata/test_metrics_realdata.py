@@ -10,7 +10,7 @@ import pytest
 from app.auth.scope import NATIONAL, resolve_scope
 from app.core.db import read_dates
 from app.core.periods import complete_weeks
-from app.services.metric_service import compute_metric
+from app.services.metric_service import compute_metric, compute_sensitivity
 
 TOL = 0.05
 
@@ -107,3 +107,27 @@ def test_as_of_and_data_start_derived_from_the_data(db):
     ).fetchone()
     assert (as_of.isoformat(), start.isoformat()) == ("2026-06-30", "2025-01-01")
     assert source == "derived from order dates"
+
+
+OTIF_TABLE = {0.80: 61.8, 0.85: 42.0, 0.90: 12.9, 0.95: 0.7}
+
+
+def test_in_full_at_95_is_about_one_percent(db):
+    # F-01: no order line is ever delivered in full, so strict in-full is near zero (0.957%)
+    assert pct(compute_metric(db, "in_full_rate").total) == pytest.approx(0.96, abs=TOL)
+
+
+def test_otif_sensitivity_table(db):
+    table = {t: pct(row) for t, row in compute_sensitivity(db, "otif_rate")}
+    assert table == pytest.approx(OTIF_TABLE, abs=TOL)
+
+
+def test_sensitivity_route_returns_the_same_table(db):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    body = TestClient(app).get("/metrics/otif_rate/sensitivity").json()
+    route = {row["tolerance"]: row["value"] * 100 for row in body["sensitivity"]}
+    assert route == pytest.approx(OTIF_TABLE, abs=TOL)
+    assert body["total"]["value"] * 100 == pytest.approx(route[0.95])  # headline = 95% row
