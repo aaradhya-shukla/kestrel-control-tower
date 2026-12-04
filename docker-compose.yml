@@ -1,0 +1,46 @@
+# One command: `docker compose up`. Set PACK_PATH in .env first (absolute path, no ~).
+x-pack: &pack ${PACK_PATH:?Set PACK_PATH in .env to the absolute path of the assignment pack folder (it must contain data/kestrel_ops.db)}
+
+services:
+  partner-api:
+    build: {context: ., dockerfile: docker/partner-api.Dockerfile}
+    volumes:
+      - type: bind
+        source: *pack
+        target: /pack
+        read_only: true
+    ports: ["8088:8088"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8088/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  app:
+    build: {context: ., dockerfile: docker/app.Dockerfile}
+    # No depends_on: the app opens without the partner API; freight loads in the background.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PACK_PATH: /pack
+      PACK_PATH_HOST: *pack
+      DATA_DIR: /data
+      PARTNER_API_URL: http://partner-api:8088
+    volumes:
+      - type: bind
+        source: *pack
+        target: /pack
+        read_only: true
+      - app-data:/data
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  app-data:
