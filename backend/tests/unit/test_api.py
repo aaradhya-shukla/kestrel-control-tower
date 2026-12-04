@@ -111,7 +111,9 @@ def test_data_quality_findings_counted_from_db(client):
     body = client.get("/data-quality").json()
     by_id = {f["id"]: f for f in body["findings"]}
     assert (by_id["F-01"]["count"], by_id["F-01"]["out_of"]) == (1, 3)  # line 2 is 10/10
-    assert all(f["summary"] and f["handling"] for f in body["findings"])
+    assert all(f["summary"] and f["handling"] and f["count_text"] for f in body["findings"])
+    assert by_id["F-01"]["count_text"] == "1 of 3"
+    assert by_id["F-14"]["count_text"].endswith(" codes")
     assert body["as_of"] == "2026-06-30"
 
 

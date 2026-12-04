@@ -66,6 +66,7 @@ export type Finding = {
   count: number;
   out_of: number;
   summary: string;
+  count_text: string;
   handling: string;
 };
 

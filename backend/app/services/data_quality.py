@@ -31,6 +31,7 @@ class Finding:
     summary: str
     handling: str
     major: bool = False
+    count_text: str = "{count:,} of {out_of:,}"  # the panel's Count column
 
 
 FINDINGS = [
@@ -223,6 +224,7 @@ FINDINGS = [
                   count(*) FILTER (WHERE short_reason_code IS NOT NULL) FROM clean.order_lines""",
         "{count} codes, each on about a fifth of {out_of:,} short lines with the same average fill",
         "Not used to explain changes in fill rate.",
+        count_text="{count} codes",
     ),
     Finding(
         "KP-2377",
@@ -296,6 +298,7 @@ FINDINGS = [
                   count(DISTINCT source_system) FROM clean.orders""",
         "{count} formats across {out_of} source systems",
         "Order date is used for periods; created_at is not.",
+        count_text="{count} formats",
     ),
 ]
 
@@ -313,6 +316,7 @@ def findings(con: duckdb.DuckDBPyConnection) -> list[dict]:
         cur = con.execute(f.sql)
         names = ["count", "out_of"] + [d[0] for d in cur.description[2:]]
         values = dict(zip(names, cur.fetchone(), strict=True))
+        shown = {k: _Missing() if v is None else v for k, v in values.items()}
         out.append(
             {
                 "id": f.id,
@@ -320,9 +324,8 @@ def findings(con: duckdb.DuckDBPyConnection) -> list[dict]:
                 "major": f.major,
                 "count": values["count"],
                 "out_of": values["out_of"],
-                "summary": f.summary.format(
-                    **{k: _Missing() if v is None else v for k, v in values.items()}
-                ),
+                "summary": f.summary.format(**shown),
+                "count_text": f.count_text.format(**shown),
                 "handling": f.handling,
             }
         )
