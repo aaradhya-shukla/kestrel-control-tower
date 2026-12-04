@@ -24,18 +24,28 @@ const PERIODS = [
 ];
 
 export function App() {
-  // The view lives in the URL (?region=West) so it can be shared and bookmarked.
-  const [region, setRegionState] = useState<string | null>(
-    () => new URLSearchParams(window.location.search).get("region"),
-  );
-  const setRegion = (r: string | null) => {
-    const q = new URLSearchParams(window.location.search);
-    if (r) q.set("region", r);
-    else q.delete("region");
+  // The view and period live in the URL (?region=West&period=last_week) so a page can be
+  // shared and bookmarked.
+  const query = () => new URLSearchParams(window.location.search);
+  const setQuery = (key: string, value: string | null) => {
+    const q = query();
+    if (value) q.set(key, value);
+    else q.delete(key);
     window.history.replaceState(null, "", q.toString() ? `?${q}` : window.location.pathname);
+  };
+  const [region, setRegionState] = useState<string | null>(() => query().get("region"));
+  const setRegion = (r: string | null) => {
+    setQuery("region", r);
     setRegionState(r);
   };
-  const [period, setPeriod] = useState("last_month");
+  const [period, setPeriodState] = useState(() => {
+    const p = query().get("period");
+    return PERIODS.some((x) => x.value === p) ? p! : "last_month";
+  });
+  const setPeriod = (p: string) => {
+    setQuery("period", p === "last_month" ? null : p);
+    setPeriodState(p);
+  };
   const [tick, setTick] = useState(0);
 
   // /health every minute: a rebuild changes data_built_at, which refetches every tile.

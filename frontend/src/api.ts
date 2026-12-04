@@ -34,27 +34,35 @@ export type SensitivityResult = Omit<MetricResult, "rows"> & {
   sensitivity: (Row & { tolerance: number })[];
 };
 
-export type OutletRow = {
+export type RankingRow = {
   rank: number;
-  outlet_code: string;
-  outlet_name: string;
-  city: string;
-  region: string;
+  key: string | number;
+  label: string;
   orders: number;
-  cases_short: number;
+  cases_short: number | null;
   value: number | null;
   formatted: string;
+  outlet_code?: string;
+  outlet_name?: string;
+  city?: string;
 };
 
-export type OutletAnalysis = {
+/** lowest_fill_outlets / _warehouses / _routes: one shared ranking rule (D-07). */
+export type Ranking = {
   label: string;
+  entity: string;
   definition: string;
   note: string;
   scope: Scope;
   period: Period;
-  rows: OutletRow[];
-  eligible_outlets: number;
-  excluded_outlets: { closed_or_deleted: number; below_min_orders: number };
+  params: { n: number; min_orders: number };
+  rows: RankingRow[];
+  qualifying: number;
+  considered: number;
+  ranked_among: string;
+  excluded: { closed_or_deleted?: number };
+  message: string | null;
+  view_average: { label: string; value: number | null; formatted: string; orders: number };
   as_of: string;
   data_built_at: string | null;
 };
