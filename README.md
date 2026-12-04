@@ -83,6 +83,11 @@ make build   # build only
 make test    # ruff + unit + golden (+ real-data checks when a built store exists)
 ```
 
+**Tests.** CI (GitHub Actions) runs ruff and the unit and golden tests on every push, and builds
+both Docker images. The real-data checks (`backend/tests/realdata/`, the expected numbers from
+the brief) need the pack, so they run locally: `make build`, then `make test`. Without a built
+store they are skipped, not failed.
+
 The build writes to `DATA_DIR` (default `./data`, gitignored): a copy of the SQLite file,
 the analytical store as `store_<timestamp>.duckdb` with `current_store` naming the live one,
 and `ingest.sqlite` (run log). Rebuilding while the API runs (`kestrel build`) is picked up

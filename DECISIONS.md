@@ -10,10 +10,11 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
   (`raw → clean → marts`) into a new **versioned** file, then atomically repoints a small
   pointer file at it; a failed build leaves the previous store serving. 3.8 s on an M3, offline:
   the SQLite file is read with Python's `sqlite3`, not a downloaded DuckDB extension.
-  Versioned, not renamed over one path: DuckDB reuses its in-process instance for a path while
-  any connection is open, so a renamed file stayed invisible to the running API (reproduced,
-  and tested). A new path per build makes the next request see it with no restart; old stores
-  are deleted after a 10-minute grace period.
+  Versioned because the store is rebuilt while the API serves: a successful freight ingest
+  (step 4) will trigger a rebuild that pulls invoices from `ingest.sqlite` into the store. A
+  file renamed over one path stays invisible to the running API (DuckDB reuses its in-process
+  instance; reproduced and tested); a new path per build is seen by the next request. Old
+  stores are deleted after a 10-minute grace period.
 - Clean converts every order line to cases and eaches, removes test outlets and everything
   attached to them, flags closed/deleted outlets, canonicalises cities. Personal data (contact
   details, GST number, driver, salesperson and manager names) is never loaded, raw included;
