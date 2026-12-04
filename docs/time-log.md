@@ -14,6 +14,7 @@ are recorded here too.
 | 2026-12-04 | 2 — front page | 2.5 (estimate) | lowest_fill_outlets + tests, weeks:N period, Vite/React/Mantine/Recharts page, Docker frontend stage, CI typecheck/build, cold start. |
 | 2026-12-04 | 2a + 3a — shared ranking rule, explain_change | 1.5 (estimate) | min 5 orders for every worst-first list with N-of-M, view average and thin-period messages; explain_change with noise floor, additive decomposition and explicit concentration. |
 | 2026-12-04 | 3b — ask-anything part 1 (backend) | 2.5 (estimate) | Five analyses + tests, tool layer, grounding, question log, FakeLLM, /ask with refusal and injection tests. |
+| 2026-12-04 | 3c — ask-anything part 2 (no key) | 2.5 (estimate) | Retry cap, stricter grounding, Anthropic client on mocked HTTP, prompt, eval harness, ask screen, transcripts endpoint, partner-api pin fix, cold start. |
 
 ## Measurements
 
@@ -25,6 +26,18 @@ are recorded here too.
 | Build inside the app container at startup | 1.7–1.8 s | Docker Desktop 28.5.1 on the M3 |
 | `kestrel build` after the offline loader (Python `sqlite3` → CSV → DuckDB, no extension) | 3.7–3.8 s (3 runs) | Apple M3, 2026-12-04; the raw load is ~3.0 s of it, identical output to the extension load |
 | Build inside the app container, offline loader | 4.7 s | Docker Desktop on the M3, 2026-12-04; `docker compose up --build --wait` healthy in 15 s |
+
+## Cold-start proof with the ask screen, no key (2026-12-04)
+
+Fresh clone of `8df4c64`, `.env` from the example with only `PACK_PATH`: `docker compose build
+--no-cache` 14 s, `docker compose up -d --wait` 11 s (25 s total). Both containers healthy;
+`/health` reports `ask.llm_configured: false`; `POST /ask` returns 503 with how to add a key;
+`/ask/transcripts` reports none recorded; the Ask tab shows both messages (screenshot checked).
+
+The first attempt failed: the partner API container was unhealthy because a no-cache build
+pulled `opentelemetry-api` 1.46.0, which breaks fastapi 0.165.1 (every request returned 500).
+Earlier runs had reused a cached layer. Fixed by pinning all of its dependencies to `uv.lock`
+(`8df4c64`).
 
 ## Cold-start proof with the front page (2026-12-04)
 

@@ -4,8 +4,9 @@ One governed definition per supply-chain metric (fill rate, OTIF, excursions, fr
 shown on one front page and reachable through plain-English questions, with data-quality
 problems surfaced rather than hidden. Read [`DECISIONS.md`](DECISIONS.md) first.
 
-> **Status:** the front page, API, metrics and data-quality findings run end to end. The ask
-> screen (plain-English questions) and the freight ingest are next.
+> **Status:** the front page, ask screen, API, metrics and data-quality findings run end to end.
+> Ask-anything needs an Anthropic API key; no answers have been recorded against the real model
+> yet. Freight ingest is next.
 
 ## Cold start (one command)
 
@@ -26,6 +27,14 @@ Measured from a fresh clone on an M3 laptop: about **24 s** to a healthy app wit
 layer cache (13 s to build both images, front page included), 9 s when layers are cached
 (base images already pulled; see `docs/time-log.md`). The app copies the database and builds
 its store (about 5 s) before it starts serving.
+
+## The ask screen
+
+The **Ask** tab (`?screen=ask`, or `?screen=ask&q=...` to ask a question from a link) sends the
+question with the current view. The model can only call the governed tools; the server applies
+the view, refuses anything outside it, and blocks any answer whose numbers the tools did not
+return. Each answer shows its status, the numbers that were checked, and every tool call with its
+full output. Questions it cannot answer go to `data/question_log.jsonl`.
 
 ## The front page
 
@@ -67,8 +76,10 @@ Without it the app still opens; `/health` (and later the freight tile) says
 `freight not loaded: PARTNER_API_KEY not set`. Inside Compose the app reaches the API at
 `http://partner-api:8088`; it never waits for it.
 
-`ANTHROPIC_API_KEY` is optional. Without it the ask screen will show the committed answers in
-`docs/transcripts/`.
+`ANTHROPIC_API_KEY` is optional. With it, the **Ask** tab answers plain-English questions
+through the governed tools (model from `ANTHROPIC_MODEL`, default `claude-sonnet-5-5`). Without
+it, the app still opens and the Ask tab explains how to add a key and shows the answers recorded by
+`make evals`; until a run has been recorded it says so plainly.
 
 ## API
 
@@ -81,7 +92,8 @@ Without it the app still opens; `/health` (and later the freight tile) says
 | `GET /data-quality` | Data-quality findings, counted from the data on each request |
 | `GET /analyses/{name}` | Governed analyses: the three rankings, `otif_by_region`, `excursions_by_month`, `returns_by_category_reason`, `routes_late`, `discontinued_after_date` |
 | `GET /explain` | `metric`, `period`: change vs the previous period, noise floor, drivers, concentration |
-| `POST /ask` | `{"question": ...}`: plain-English question answered through the governed tools (needs an LLM; the Anthropic client lands next, until then 503) |
+| `POST /ask` | `{"question": ...}`: answered through the governed tools; 503 with a clear message without `ANTHROPIC_API_KEY` |
+| `GET /ask/transcripts` | Answers recorded by `make evals` (none until a run with a key) |
 
 `region` on the metric routes sets the view's scope (e.g. `?region=South`). Asking for another
 region or one of its outlets inside that view returns `403 out of scope: this view is limited
@@ -99,6 +111,8 @@ Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself) and `mak
 make dev     # build the store from PACK_PATH (in .env), then serve on :8000 (APP_PORT) with reload
 make build   # build only
 make test    # ruff + unit + golden (+ real-data checks when a built store exists)
+make evals   # ask-anything evals against the real model: needs ANTHROPIC_API_KEY and make build;
+             # writes docs/evals/results.md and docs/transcripts/ (exits with a message without a key)
 ```
 
 **Tests.** CI (GitHub Actions) runs ruff and the unit and golden tests on every push, and builds
