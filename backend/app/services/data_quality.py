@@ -1,12 +1,26 @@
-"""Data-quality findings for the front-page panel, counted from the built store on every request.
+"""Data-quality findings for the front-page panel, counted from the clean store on every request.
 
-Each finding's SQL returns (count, out_of). The wording says what is wrong and how the metrics
-handle it; docs/data-findings.md has the full evidence.
+Each finding's SQL returns one row; its first two columns are `count` and `out_of`, and the
+summary is formatted from all named columns. `major` findings lead the panel (section 11).
+Counts exclude test outlets, so several are slightly below figures computed on raw tables;
+docs/data-findings.md records both where they differ.
 """
 
 from dataclasses import dataclass
 
 import duckdb
+
+# Deliveries with what they actually carried (a line with delivered_qty > 0) and route type.
+_LOADS = """
+    SELECT d.*, r.is_reefer,
+        EXISTS (SELECT 1 FROM clean.order_lines l JOIN clean.products p USING (product_id)
+                WHERE l.order_id = d.order_id AND l.delivered_qty > 0
+                  AND p.category = 'Frozen') AS carries_frozen,
+        EXISTS (SELECT 1 FROM clean.order_lines l JOIN clean.products p USING (product_id)
+                WHERE l.order_id = d.order_id AND l.delivered_qty > 0
+                  AND p.is_chilled = 1) AS carries_chilled
+    FROM clean.deliveries d LEFT JOIN clean.routes r USING (route_id)
+"""
 
 
 @dataclass(frozen=True)
@@ -14,35 +28,185 @@ class Finding:
     id: str
     title: str
     sql: str
-    summary: str  # formatted with count and out_of
+    summary: str
     handling: str
+    major: bool = False
 
 
 FINDINGS = [
     Finding(
+        "F-01",
+        "No order line is ever delivered in full",
+        """SELECT count(*) FILTER (WHERE delivered_qty >= ordered_qty) AS count,
+                  count(*) AS out_of,
+                  (SELECT 100 * avg((case_fill >= 0.95 - 1e-9)::INT)
+                   FROM marts.service_orders) AS in_full_pct
+           FROM clean.order_lines""",
+        "{count:,} of {out_of:,} order lines delivered in full; in-full at 95% is "
+        "{in_full_pct:.1f}%",
+        "OTIF is shown at 80/85/90/95% tolerance instead of one near-zero number. Order status "
+        "DELIVERED does not mean delivered in full.",
+        major=True,
+    ),
+    Finding(
         "F-02",
-        "Arrival timestamps disagree with the recorded delay",
-        """SELECT count(*) FILTER (WHERE abs(date_diff('minute', planned_arrival_ts,
-                   actual_arrival_ts) - delay_minutes) > 5), count(*)
+        "Arrival timestamps are unreliable",
+        """SELECT count(*) FILTER (WHERE actual_arrival_ts < dispatch_ts) AS count,
+                  count(*) AS out_of,
+                  count(*) FILTER (WHERE abs(date_diff('minute', planned_arrival_ts,
+                      actual_arrival_ts) - delay_minutes) > 5) AS disagree,
+                  count(*) FILTER (WHERE (delay_minutes > 120)
+                      <> (failure_reason_code IS NOT NULL)) AS delay_code_mismatch
            FROM clean.deliveries""",
-        "{count:,} of {out_of:,} deliveries off by more than 5 minutes",
-        "On-time uses delay_minutes only. The two telematics vendors also use different "
-        "timestamp formats.",
+        "{count:,} of {out_of:,} trucks 'arrive' before dispatch; {disagree:,} timestamps "
+        "disagree with the recorded delay. delay_minutes agrees with the failure codes "
+        "({delay_code_mismatch} mismatches)",
+        "On-time uses delay_minutes only; timestamps are parsed per vendor for this panel.",
+        major=True,
     ),
     Finding(
-        "F-02",
-        "Deliveries that 'arrive' before they were dispatched",
-        "SELECT count(*) FILTER (WHERE actual_arrival_ts < dispatch_ts), count(*) "
-        "FROM clean.deliveries",
-        "{count:,} of {out_of:,} deliveries",
-        "Further evidence the arrival timestamps cannot be used for on-time.",
+        "F-08",
+        "Closed and deleted outlets keep ordering",
+        """SELECT count(*) FILTER (WHERE t.is_closed AND o.order_date > CAST(t.closed_date AS DATE))
+                      AS count,
+                  count(*) AS out_of,
+                  count(*) FILTER (WHERE t.is_deleted) AS deleted_orders,
+                  strftime(max(o.order_date) FILTER (WHERE t.is_deleted), '%d %b %Y')
+                      AS deleted_last
+           FROM clean.orders o JOIN clean.outlets t USING (outlet_id)""",
+        "{count:,} of {out_of:,} orders placed after the outlet closed; deleted outlets placed "
+        "{deleted_orders:,} orders, the last on {deleted_last}",
+        "Kept in totals and flagged (D-03); excluded from the lowest-fill outlet ranking.",
+        major=True,
     ),
     Finding(
-        "new",
-        "No order is ever delivered in full, whatever its status",
-        "SELECT count(*) FILTER (WHERE case_fill >= 1), count(*) FROM marts.service_orders",
-        "{count:,} of {out_of:,} orders at 100% case fill",
-        "Strict in-full is near zero, so OTIF is shown at 80/85/90/95% tolerance.",
+        "F-09",
+        "PARTNER_API orders overstate net value by 8.5%",
+        """SELECT count(*) FILTER (WHERE abs(order_value_net_inr - 1.085 * (order_value_gross_inr
+                      - discount_amount_inr + tax_amount_inr)) < 1) AS count,
+                  count(*) AS out_of,
+                  sum(order_value_net_inr - (order_value_gross_inr - discount_amount_inr
+                      + tax_amount_inr)) / 1e7 AS excess_cr
+           FROM clean.orders WHERE source_system = 'PARTNER_API'""",
+        "{count:,} of {out_of:,} PARTNER_API orders have net = 1.085 × (gross − discount + tax); "
+        "₹{excess_cr:.2f} cr overstated",
+        "No metric uses order net value. This, not gross vs lines, is the defect behind KP-2301.",
+        major=True,
+    ),
+    Finding(
+        "F-15",
+        "Frozen goods are banded, shipped and stored as chilled",
+        f"""SELECT (SELECT count(*) FROM clean.products
+                    WHERE category = 'Frozen' AND storage_temp_band = 'CHILLED') AS count,
+                   (SELECT count(*) FROM clean.products WHERE category = 'Frozen') AS out_of,
+                   (SELECT count(*) FILTER (WHERE max_temp_celsius > -10)
+                    FROM ({_LOADS}) WHERE carries_frozen) AS warm_frozen_loads,
+                   (SELECT count(*) FROM ({_LOADS}) WHERE carries_frozen) AS frozen_loads,
+                   (SELECT avg(i.storage_temp_celsius) FROM clean.inventory_snapshots i
+                    JOIN clean.products p USING (product_id)
+                    WHERE p.category = 'Frozen') AS frozen_store_c""",
+        "{count} of {out_of} frozen SKUs banded CHILLED; {warm_frozen_loads:,} of "
+        "{frozen_loads:,} frozen loads peak above −10 °C; frozen stock held at "
+        "{frozen_store_c:.1f} °C on average",
+        "Frozen counts as chilled for excursions. A real frozen band is a master-data fix.",
+        major=True,
+    ),
+    Finding(
+        "F-16",
+        "The excursion flag disagrees with the recorded temperature",
+        """SELECT count(*) FILTER (WHERE max_temp_celsius > 8
+                      AND temperature_excursion_flag = 0) AS count,
+                  count(*) AS out_of,
+                  count(*) FILTER (WHERE temperature_excursion_flag = 1
+                      AND max_temp_celsius < 0) AS flagged_below_zero
+           FROM clean.deliveries""",
+        "{count:,} of {out_of:,} trips peaked above 8 °C without a flag; "
+        "{flagged_below_zero} flagged trips stayed below 0 °C",
+        "Excursions per 100 uses the flag as recorded; treat it as indicative, not exact.",
+        major=True,
+    ),
+    Finding(
+        "F-17",
+        "The excursion rate is about 3% whatever the load",
+        f"""SELECT count(*) FILTER (WHERE NOT carries_chilled
+                      AND temperature_excursion_flag = 1) AS count,
+                  count(*) FILTER (WHERE NOT carries_chilled) AS out_of,
+                  100 * avg(temperature_excursion_flag) FILTER (WHERE carries_chilled) AS chilled,
+                  100 * avg(temperature_excursion_flag) FILTER (WHERE NOT carries_chilled)
+                      AS ambient,
+                  100 * avg(temperature_excursion_flag) FILTER (WHERE is_reefer = 1) AS reefer,
+                  100 * avg(temperature_excursion_flag) FILTER (WHERE is_reefer = 0)
+                      AS non_reefer
+           FROM ({_LOADS})""",
+        "Chilled {chilled:.2f}%, ambient-only {ambient:.2f}%, reefer {reefer:.2f}%, "
+        "non-reefer {non_reefer:.2f}%; {count:,} of {out_of:,} ambient-only trips flagged",
+        "Ambient-only flags are not counted. A flat rate across load types suggests the flag "
+        "is not measuring cold-chain risk.",
+        major=True,
+    ),
+    Finding(
+        "F-21",
+        "Credit-note values are implausibly low",
+        """SELECT count(*) FILTER (WHERE r.status = 'REJECTED') AS count,
+                  count(*) AS out_of,
+                  count(*) FILTER (WHERE r.status = 'PENDING') AS pending,
+                  sum(r.credit_note_value_inr) / 1e7 AS credited_cr,
+                  sum(abs(r.return_qty) * l.unit_price_inr) / 1e7 AS goods_cr
+           FROM clean.returns r JOIN clean.order_lines l USING (order_line_id)""",
+        "₹{credited_cr:.2f} cr credited against ₹{goods_cr:.2f} cr of returned goods at order "
+        "price; {count:,} of {out_of:,} credit notes REJECTED and {pending:,} PENDING",
+        "Returns are reported as counts; values carry a caveat (D-10).",
+        major=True,
+    ),
+    Finding(
+        "F-37",
+        "Order lines carry today's list price",
+        """SELECT count(*) FILTER (WHERE EXISTS (
+                      SELECT 1 FROM clean.product_price_history h
+                      WHERE h.product_id = l.product_id
+                        AND CAST(h.effective_from AS DATE) > o.order_date)) AS count,
+                  count(*) AS out_of,
+                  count(*) FILTER (WHERE abs(l.unit_price_inr - p.list_price_inr
+                      * CASE WHEN l.qty_uom = 'CASE' THEN l.case_pack_at_order ELSE 1 END)
+                      < 0.01) AS at_today
+           FROM clean.order_lines l JOIN clean.orders o USING (order_id)
+           JOIN clean.products p USING (product_id)""",
+        "{count:,} of {out_of:,} lines were ordered before a later price change; "
+        "{at_today:,} lines are priced at today's list price",
+        "Historical order values are unreliable; service metrics use quantities only.",
+        major=True,
+    ),
+    Finding(
+        "F-38",
+        "Expiry dates contradict shelf life",
+        """SELECT count(*) FILTER (WHERE p.category IN ('Bakery', 'Dairy')
+                      AND i.expiry_date::DATE - i.snapshot_date::DATE > p.shelf_life_days)
+                      AS count,
+                  count(*) FILTER (WHERE p.category IN ('Bakery', 'Dairy')) AS out_of,
+                  100 * avg((i.expiry_date::DATE - i.snapshot_date::DATE > p.shelf_life_days)::INT)
+                      FILTER (WHERE p.category = 'Bakery') AS bakery,
+                  100 * avg((i.expiry_date::DATE - i.snapshot_date::DATE > p.shelf_life_days)::INT)
+                      FILTER (WHERE p.category = 'Dairy') AS dairy
+           FROM clean.inventory_snapshots i JOIN clean.products p USING (product_id)""",
+        "{bakery:.1f}% of Bakery and {dairy:.1f}% of Dairy batches show more days left than "
+        "their whole shelf life ({count:,} of {out_of:,})",
+        "Near-expiry is not reported until expiry or shelf-life data is fixed.",
+        major=True,
+    ),
+    Finding(
+        "F-40",
+        "The two return sources do not reconcile",
+        """SELECT (SELECT count(*) FROM (SELECT order_id FROM clean.deliveries
+                   WHERE returned_cases > 0 INTERSECT SELECT order_id FROM clean.returns))
+                      AS count,
+                  (SELECT count(DISTINCT order_id) FROM clean.returns) AS out_of,
+                  (SELECT sum(returned_cases) FROM clean.deliveries) AS delivery_cases,
+                  (SELECT sum(return_cases) FROM clean.returns) AS credit_cases""",
+        "Deliveries record {delivery_cases:,.0f} returned cases, credit notes "
+        "{credit_cases:,.0f} case-equivalents; only {count:,} of {out_of:,} credit-noted orders "
+        "appear in both",
+        "Returns come from credit notes only; the delivery field is not used.",
+        major=True,
     ),
     Finding(
         "F-04",
@@ -55,8 +219,8 @@ FINDINGS = [
     Finding(
         "F-14",
         "Short-reason codes carry no signal",
-        """SELECT count(DISTINCT short_reason_code), count(*) FILTER (WHERE short_reason_code
-                   IS NOT NULL) FROM clean.order_lines""",
+        """SELECT count(DISTINCT short_reason_code),
+                  count(*) FILTER (WHERE short_reason_code IS NOT NULL) FROM clean.order_lines""",
         "{count} codes, each on about a fifth of {out_of:,} short lines with the same average fill",
         "Not used to explain changes in fill rate.",
     ),
@@ -67,23 +231,6 @@ FINDINGS = [
         "WHERE outlet_code LIKE 'TST%'",
         "{count:,} of {out_of:,} outlets",
         "Excluded everywhere, with all their orders.",
-    ),
-    Finding(
-        "new",
-        "Closed outlets still ordering after their closing date",
-        """SELECT count(*), (SELECT count(*) FROM clean.orders)
-           FROM clean.orders o JOIN clean.outlets t USING (outlet_id)
-           WHERE t.is_closed AND o.order_date > CAST(t.closed_date AS DATE)""",
-        "{count:,} of {out_of:,} orders",
-        "Kept in totals and flagged; excluded from the lowest-fill outlet ranking.",
-    ),
-    Finding(
-        "new",
-        "Deleted outlets with orders",
-        """SELECT count(*), (SELECT count(*) FROM clean.orders)
-           FROM clean.orders o JOIN clean.outlets t USING (outlet_id) WHERE t.is_deleted""",
-        "{count:,} of {out_of:,} orders",
-        "Kept in totals and flagged (direct SQL ignores the soft-delete flag).",
     ),
     Finding(
         "KP-2402",
@@ -106,14 +253,6 @@ FINDINGS = [
         "SELECT count(*) FILTER (WHERE approval_date IS NULL), count(*) FROM clean.returns",
         "{count:,} of {out_of:,} credit-note lines without an approval date",
         "Approval timing cannot be reported.",
-    ),
-    Finding(
-        "new",
-        "Excursion flags on deliveries carrying no chilled SKU",
-        """SELECT count(*) FILTER (WHERE temperature_excursion_flag = 1), count(*)
-           FROM marts.service_deliveries WHERE NOT carries_chilled""",
-        "{count:,} of {out_of:,} ambient-only deliveries flagged",
-        "Not counted: excursions per 100 uses chilled deliveries only.",
     ),
     Finding(
         "new",
@@ -152,17 +291,29 @@ FINDINGS = [
 ]
 
 
+class _Missing:
+    """Formats as "n/a" under any format spec (an average over no rows is NULL)."""
+
+    def __format__(self, spec: str) -> str:
+        return "n/a"
+
+
 def findings(con: duckdb.DuckDBPyConnection) -> list[dict]:
     out = []
     for f in FINDINGS:
-        count, out_of = con.execute(f.sql).fetchone()
+        cur = con.execute(f.sql)
+        names = ["count", "out_of"] + [d[0] for d in cur.description[2:]]
+        values = dict(zip(names, cur.fetchone(), strict=True))
         out.append(
             {
                 "id": f.id,
                 "title": f.title,
-                "count": count,
-                "out_of": out_of,
-                "summary": f.summary.format(count=count, out_of=out_of),
+                "major": f.major,
+                "count": values["count"],
+                "out_of": values["out_of"],
+                "summary": f.summary.format(
+                    **{k: _Missing() if v is None else v for k, v in values.items()}
+                ),
                 "handling": f.handling,
             }
         )

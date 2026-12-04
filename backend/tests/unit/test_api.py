@@ -108,8 +108,20 @@ def test_metric_list_exposes_definitions(client):
 
 def test_data_quality_findings_counted_from_db(client):
     body = client.get("/data-quality").json()
-    by_title = {f["title"]: f for f in body["findings"]}
-    full = by_title["No order is ever delivered in full, whatever its status"]
-    assert (full["count"], full["out_of"]) == (1, 3)  # order 2 is filled 10/10 in the fixture
+    by_id = {f["id"]: f for f in body["findings"]}
+    assert (by_id["F-01"]["count"], by_id["F-01"]["out_of"]) == (1, 3)  # line 2 is 10/10
     assert all(f["summary"] and f["handling"] for f in body["findings"])
     assert body["as_of"] == "2026-06-30"
+
+
+def test_data_quality_major_findings_lead_in_panel_order(client):
+    findings = client.get("/data-quality").json()["findings"]
+    major = [f["id"] for f in findings if f["major"]]
+    assert major == ["F-01", "F-02", "F-08", "F-09", "F-15", "F-16", "F-17", "F-21",
+                     "F-37", "F-38", "F-40"]  # fmt: skip
+    assert [f["major"] for f in findings] == sorted((f["major"] for f in findings), reverse=True)
+
+
+def test_data_quality_missing_values_render_as_na(client):
+    f15 = next(f for f in client.get("/data-quality").json()["findings"] if f["id"] == "F-15")
+    assert "held at n/a °C" in f15["summary"]  # fixture has no inventory snapshots
