@@ -7,7 +7,9 @@ from app.core.config import REPO_ROOT
 
 def test_ci_workflow_parses_and_has_both_jobs():
     workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text())
-    assert set(workflow["jobs"]) == {"test", "docker"}
+    assert set(workflow["jobs"]) == {"test", "frontend", "docker"}
+    frontend_steps = " ".join(s.get("run", "") for s in workflow["jobs"]["frontend"]["steps"])
+    assert "npm run typecheck" in frontend_steps and "npm run build" in frontend_steps
     docker_steps = " ".join(s.get("run", "") for s in workflow["jobs"]["docker"]["steps"])
     assert "docker/partner-api.Dockerfile" in docker_steps
     assert "docker/app.Dockerfile" in docker_steps
