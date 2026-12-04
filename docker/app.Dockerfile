@@ -17,6 +17,8 @@ COPY backend/ ./
 RUN uv sync --frozen --no-dev
 ENV PATH=/app/.venv/bin:$PATH
 COPY --from=frontend /frontend/dist /app/frontend/dist
+# Recorded ask-anything transcripts (make evals), shown on the ask screen when no key is set.
+COPY docs/transcripts /app/docs/transcripts
 ENV DATA_DIR=/data PACK_PATH=/pack
 EXPOSE 8000
 CMD ["kestrel", "serve", "--host", "0.0.0.0", "--port", "8000"]
