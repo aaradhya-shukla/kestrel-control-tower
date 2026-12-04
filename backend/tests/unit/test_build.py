@@ -160,3 +160,64 @@ def test_serve_with_missing_pack_path_exits_cleanly(monkeypatch, capsys):
     assert main(["serve"]) == 1
     err = capsys.readouterr().err
     assert err.startswith("kestrel: PACK_PATH is not set") and "Traceback" not in err
+
+
+ORDERS = {
+    "orders": [
+        {"order_id": 1, "outlet_id": 1, "order_date": "2025-03-04"},
+        {"order_id": 2, "outlet_id": 1, "order_date": "2026-05-17"},
+    ]
+}
+
+
+def _build_info(result):
+    con = duckdb.connect(str(result.path), read_only=True)
+    try:
+        return con.execute("SELECT as_of, data_start, dates_source FROM build_info").fetchone()
+    finally:
+        con.close()
+
+
+def test_dates_derived_from_order_dates_without_override(tmp_path, monkeypatch):
+    monkeypatch.delenv("KESTREL_AS_OF")
+    monkeypatch.delenv("KESTREL_DATA_START")
+    result = build(str(make_pack(tmp_path / "pack", ORDERS)), tmp_path / "data")
+    as_of, start, source = _build_info(result)
+    assert (as_of.isoformat(), start.isoformat(), source) == (
+        "2026-05-17",
+        "2025-03-04",
+        "derived from order dates",
+    )
+
+
+def test_env_override_recorded(tmp_path, monkeypatch):
+    monkeypatch.setenv("KESTREL_AS_OF", "2026-04-30")
+    monkeypatch.delenv("KESTREL_DATA_START")
+    result = build(str(make_pack(tmp_path / "pack", ORDERS)), tmp_path / "data")
+    as_of, start, source = _build_info(result)
+    assert (as_of.isoformat(), start.isoformat(), source) == (
+        "2026-04-30",
+        "2025-03-04",
+        "env override",
+    )
+
+
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [
+        ({"KESTREL_AS_OF": "30/06/2026"}, "must be YYYY-MM-DD"),
+        ({"KESTREL_AS_OF": "2024-01-01"}, "is after the as-of date"),
+        ({}, "the source has no orders"),
+    ],
+)
+def test_bad_dates_fail_in_one_line(tmp_path, monkeypatch, capsys, env, message):
+    monkeypatch.delenv("KESTREL_AS_OF")
+    monkeypatch.delenv("KESTREL_DATA_START")
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    rows = ORDERS if env else {}
+    monkeypatch.setenv("PACK_PATH", str(make_pack(tmp_path / "pack", rows)))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    assert main(["build"]) == 1
+    err = capsys.readouterr().err
+    assert message in err and err.count("\n") == 1

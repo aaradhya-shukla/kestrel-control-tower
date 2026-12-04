@@ -15,6 +15,8 @@ class Settings:
     partner_api_key: str | None
     anthropic_api_key: str | None
     anthropic_model: str
+    as_of_override: str | None  # KESTREL_AS_OF: replaces the as-of date derived at build
+    data_start_override: str | None  # KESTREL_DATA_START
 
 
 def get_settings() -> Settings:
@@ -26,4 +28,6 @@ def get_settings() -> Settings:
         partner_api_key=env.get("PARTNER_API_KEY") or None,
         anthropic_api_key=env.get("ANTHROPIC_API_KEY") or None,
         anthropic_model=env.get("ANTHROPIC_MODEL") or "claude-sonnet-5-5",
+        as_of_override=env.get("KESTREL_AS_OF") or None,
+        data_start_override=env.get("KESTREL_DATA_START") or None,
     )

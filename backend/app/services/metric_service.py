@@ -10,8 +10,9 @@ from datetime import date
 import duckdb
 
 from app.auth.scope import NATIONAL, Scope, enforce, find_region
+from app.core.db import read_dates
 from app.core.errors import InvalidRequest
-from app.core.periods import AS_OF, Period, resolve_period
+from app.core.periods import DataDates, Period, resolve_period
 from app.metrics.registry import DIMENSIONS, Metric, load_registry
 
 
@@ -41,6 +42,7 @@ class MetricResult:
     total: Row
     rows: list[Row]
     data_built_at: str | None
+    dates: DataDates
 
     def to_dict(self) -> dict:
         m = self.metric
@@ -60,7 +62,7 @@ class MetricResult:
             "breakdown": self.breakdown,
             "total": self.total.to_dict(),
             "rows": [r.to_dict() for r in self.rows],
-            "as_of": AS_OF.isoformat(),
+            "as_of": self.dates.as_of.isoformat(),
             "data_built_at": self.data_built_at,
         }
 
@@ -142,7 +144,8 @@ def compute_metric(
     params: dict | None = None,
 ) -> MetricResult:
     metric = get_metric(name)
-    resolved_period = resolve_period(period)
+    dates = read_dates(con)
+    resolved_period = resolve_period(period, dates)
     bound = _params(metric, params)
     if breakdown is not None and breakdown not in metric.breakdowns:
         raise InvalidRequest(
@@ -182,7 +185,16 @@ def compute_metric(
         rows = [_row(metric, *r) for r in con.execute(sql, args).fetchall()]
 
     return MetricResult(
-        metric, scope, resolved_period, bound, resolved, breakdown, total, rows, built_at(con)
+        metric,
+        scope,
+        resolved_period,
+        bound,
+        resolved,
+        breakdown,
+        total,
+        rows,
+        built_at(con),
+        dates,
     )
 
 

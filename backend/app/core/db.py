@@ -15,11 +15,13 @@ import os
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 import duckdb
 
 from app.core.config import get_settings
+from app.core.periods import DataDates
 
 POINTER_NAME = "current_store"
 STORE_PREFIX = "store_"
@@ -90,6 +92,29 @@ def store_path() -> Path:
     if path is None:
         raise StoreNotReady(f"analytical store not built yet (in {data_dir}); run `kestrel build`")
     return path
+
+
+def read_dates(con: duckdb.DuckDBPyConnection) -> DataDates:
+    """The as-of date and data start recorded in the store at build time."""
+    as_of, data_start = con.execute("SELECT as_of, data_start FROM build_info").fetchone()
+    return DataDates(as_of=as_of, data_start=data_start)
+
+
+@cache
+def _dates_of(path: str) -> DataDates:
+    con = duckdb.connect(path, read_only=True)  # store files never change once published
+    try:
+        return read_dates(con)
+    finally:
+        con.close()
+
+
+def current_dates() -> DataDates | None:
+    """Dates of the live store, or None before the first build (e.g. for error responses)."""
+    try:
+        return _dates_of(str(store_path()))
+    except StoreNotReady:
+        return None
 
 
 def connect() -> duckdb.DuckDBPyConnection:

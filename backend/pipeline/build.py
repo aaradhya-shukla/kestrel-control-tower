@@ -9,11 +9,13 @@ import os
 import shutil
 import time
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import duckdb
 
 from app.core import db as store
+from app.core.config import get_settings
 from pipeline.ingest.run_log import record_run
 from pipeline.load_sqlite import load_raw
 
@@ -65,6 +67,33 @@ def _remove(path: Path) -> None:
         p.unlink(missing_ok=True)
 
 
+def _data_dates(con: duckdb.DuckDBPyConnection) -> tuple[date, date, str]:
+    """As-of = the latest order date, data start = the earliest (orders, not deliveries or
+    returns, which run past the as-of date). KESTREL_AS_OF / KESTREL_DATA_START override."""
+    settings = get_settings()
+    first, last = con.execute(
+        "SELECT min(order_date), max(order_date) FROM clean.orders"
+    ).fetchone()
+    try:
+        as_of = date.fromisoformat(settings.as_of_override) if settings.as_of_override else last
+        start = (
+            date.fromisoformat(settings.data_start_override)
+            if settings.data_start_override
+            else first
+        )
+    except ValueError as e:
+        raise BuildError(f"KESTREL_AS_OF / KESTREL_DATA_START must be YYYY-MM-DD ({e})") from None
+    if as_of is None or start is None:
+        raise BuildError(
+            "cannot derive the as-of date: the source has no orders "
+            "(set KESTREL_AS_OF and KESTREL_DATA_START)"
+        )
+    if start > as_of:
+        raise BuildError(f"data start {start} is after the as-of date {as_of}")
+    overridden = settings.as_of_override or settings.data_start_override
+    return as_of, start, "env override" if overridden else "derived from order dates"
+
+
 def build_duckdb(
     sqlite_path: Path, data_dir: Path, grace_seconds: float = store.GRACE_SECONDS
 ) -> BuildResult:
@@ -83,11 +112,13 @@ def build_duckdb(
             con.execute(f"CREATE SCHEMA {layer}")
             for sql_file in sorted((SQL_DIR / layer).glob("*.sql")):
                 con.execute(sql_file.read_text())
+        as_of, data_start, dates_source = _data_dates(con)
         seconds = time.perf_counter() - started
         con.execute(
             "CREATE TABLE build_info AS SELECT current_timestamp AS built_at, "
-            "?::DOUBLE AS build_seconds, ?::BIGINT AS raw_rows",
-            [seconds, raw_rows],
+            "?::DOUBLE AS build_seconds, ?::BIGINT AS raw_rows, ?::DATE AS as_of, "
+            "?::DATE AS data_start, ?::VARCHAR AS dates_source",
+            [seconds, raw_rows, as_of, data_start, dates_source],
         )
         con.execute("CHECKPOINT")
     except BaseException:

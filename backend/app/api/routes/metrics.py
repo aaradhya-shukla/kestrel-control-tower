@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 
 from app.api.deps import Con, ScopeDep
-from app.core.periods import AS_OF
+from app.core.db import current_dates
 from app.metrics.registry import load_registry
 from app.services.metric_service import compute_metric, compute_sensitivity
 
@@ -48,7 +48,7 @@ def list_metrics() -> dict:
             }
             for m in load_registry().values()
         ],
-        "as_of": AS_OF.isoformat(),
+        "as_of": (d := current_dates()) and d.as_of.isoformat(),
     }
 
 

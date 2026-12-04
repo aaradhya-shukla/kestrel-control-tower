@@ -34,6 +34,15 @@ def make_pack(root: Path, rows: Rows | None = None) -> Path:
     return root
 
 
+@pytest.fixture(autouse=True)
+def brief_dates(monkeypatch):
+    """Fixture stores hold a handful of orders whose dates don't define a meaningful window,
+    so unit tests build with the brief's window via the env override. Derivation from the data
+    is tested on its own (test_build.py) and on the real store (tests/realdata)."""
+    monkeypatch.setenv("KESTREL_AS_OF", "2026-06-30")
+    monkeypatch.setenv("KESTREL_DATA_START", "2025-01-01")
+
+
 @pytest.fixture
 def built(tmp_path: Path) -> Callable[[Rows], duckdb.DuckDBPyConnection]:
     """Build DuckDB from the given rows and return a read-only connection to it."""

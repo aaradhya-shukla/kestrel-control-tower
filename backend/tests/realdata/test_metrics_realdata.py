@@ -8,7 +8,8 @@ import statistics
 import pytest
 
 from app.auth.scope import NATIONAL, resolve_scope
-from app.core.periods import AS_OF, DATA_START, complete_weeks
+from app.core.db import read_dates
+from app.core.periods import complete_weeks
 from app.services.metric_service import compute_metric
 
 TOL = 0.05
@@ -73,7 +74,8 @@ def test_west_weeks(db, west, period, fill, no_stock_cancels):
 
 
 def test_west_weekly_standard_deviation(db, west):
-    weeks = complete_weeks(DATA_START, AS_OF)
+    dates = read_dates(db)
+    weeks = complete_weeks(dates.data_start, dates.as_of)
     assert (len(weeks), weeks[0].isoformat(), weeks[-1].isoformat()) == (
         77,
         "2025-01-06",
@@ -97,3 +99,11 @@ def test_on_time_all_time(db):
     # date. The brief's ~72.8 was computed on raw deliveries including test outlets (72.75).
     r = compute_metric(db, "on_time_rate", scope=NATIONAL)
     assert pct(r.total) == pytest.approx(72.74, abs=TOL)
+
+
+def test_as_of_and_data_start_derived_from_the_data(db):
+    as_of, start, source = db.execute(
+        "SELECT as_of, data_start, dates_source FROM build_info"
+    ).fetchone()
+    assert (as_of.isoformat(), start.isoformat()) == ("2026-06-30", "2025-01-01")
+    assert source == "derived from order dates"

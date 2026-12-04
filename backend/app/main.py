@@ -7,9 +7,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import data_quality, health, metrics
 from app.core.config import REPO_ROOT
-from app.core.db import StoreNotReady
+from app.core.db import StoreNotReady, current_dates
 from app.core.errors import InvalidRequest, OutOfScope
-from app.core.periods import AS_OF
 
 app = FastAPI(title="Kestrel Control Tower")
 app.include_router(health.router)
@@ -19,7 +18,12 @@ app.include_router(data_quality.router)
 
 def _error(status: int, error: str, message: str) -> JSONResponse:
     return JSONResponse(
-        {"error": error, "message": message, "as_of": AS_OF.isoformat()}, status_code=status
+        {
+            "error": error,
+            "message": message,
+            "as_of": (d := current_dates()) and d.as_of.isoformat(),
+        },
+        status_code=status,
     )
 
 

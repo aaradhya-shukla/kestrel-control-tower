@@ -3,7 +3,6 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.db import StoreNotReady, connect, store_path
-from app.core.periods import AS_OF
 from pipeline.ingest.run_log import last_runs
 
 router = APIRouter(tags=["health"])
@@ -30,7 +29,7 @@ def health():
     settings = get_settings()
     runs = last_runs(settings.data_dir)
     body = {
-        "as_of": AS_OF.isoformat(),
+        "as_of": None,
         "ingest_runs": runs,
         "freight": freight_status(settings.partner_api_key, runs),
         "ask": {"llm_configured": settings.anthropic_api_key is not None},
@@ -41,8 +40,9 @@ def health():
     except StoreNotReady as e:
         return JSONResponse({"status": "no_store", "message": str(e), **body}, status_code=503)
     try:
-        built, seconds, raw_rows = con.execute(
-            "SELECT built_at, build_seconds, raw_rows FROM build_info"
+        built, seconds, raw_rows, as_of, data_start, dates_source = con.execute(
+            "SELECT built_at, build_seconds, raw_rows, as_of, data_start, dates_source "
+            "FROM build_info"
         ).fetchone()
         orders, dispatches, returns = con.execute(
             "SELECT (SELECT max(order_date) FROM clean.orders), "
@@ -63,4 +63,10 @@ def health():
             "returns": returns and returns.isoformat(),
         },
         **body,
+        "as_of": as_of.isoformat(),
+        "data_window": {
+            "as_of": as_of.isoformat(),
+            "data_start": data_start.isoformat(),
+            "source": dates_source,
+        },
     }

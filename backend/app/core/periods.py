@@ -5,6 +5,9 @@ Accepted specs (case-insensitive):
   last_month · month:YYYY-MM · last_quarter · Q1 FY27 (also q1_fy27, q1-fy27) · FY27
   YYYY-MM-DD..YYYY-MM-DD
 The financial year runs April–March: FY27 = 1 Apr 2026 – 31 Mar 2027.
+
+The as-of date and data start are not constants: the build derives them from the data and
+records them in the store (see DataDates), and callers pass them in.
 """
 
 import re
@@ -13,8 +16,13 @@ from datetime import date, timedelta
 
 from app.core.errors import InvalidRequest
 
-AS_OF = date(2026, 6, 30)
-DATA_START = date(2025, 1, 1)
+
+@dataclass(frozen=True)
+class DataDates:
+    """The window the store's data covers: periods never run outside it."""
+
+    as_of: date
+    data_start: date
 
 
 class PeriodError(InvalidRequest):
@@ -66,7 +74,7 @@ def _week(monday: date, label: str | None = None) -> Period:
     return Period(label or f"Week of {_d(monday)}", monday, monday + timedelta(days=6))
 
 
-def last_complete_week(as_of: date = AS_OF) -> Period:
+def last_complete_week(as_of: date) -> Period:
     """The last complete Monday–Sunday week before the as-of date."""
     sunday = as_of - timedelta(days=as_of.weekday() + 1)
     return _week(sunday - timedelta(days=6))
@@ -82,33 +90,34 @@ def complete_weeks(start: date, end: date) -> list[date]:
     return weeks
 
 
-def _named(spec: str) -> Period:
+def _named(spec: str, dates: DataDates) -> Period:
+    as_of = dates.as_of
     if spec in ("all_time", "all"):
-        return Period("All time", DATA_START, AS_OF)
+        return Period("All time", dates.data_start, as_of)
     if spec == "last_week":
-        p = last_complete_week()
+        p = last_complete_week(as_of)
         return Period(f"Last week ({p.range_label})", p.start, p.end)
     if spec == "previous_week":
-        p = last_complete_week()
+        p = last_complete_week(as_of)
         return _week(p.start - timedelta(days=7))
     if spec == "last_month":
         end = (
-            AS_OF
-            if AS_OF == _month_end(AS_OF.year, AS_OF.month)
-            else AS_OF.replace(day=1) - timedelta(days=1)
+            as_of
+            if as_of == _month_end(as_of.year, as_of.month)
+            else as_of.replace(day=1) - timedelta(days=1)
         )
         return Period(f"{end:%B %Y}", end.replace(day=1), end)
     if spec == "last_quarter":
-        q, fy = fy_quarter(AS_OF)
+        q, fy = fy_quarter(as_of)
         start, end = _fy_quarter_bounds(q, fy)
-        if end > AS_OF:
+        if end > as_of:
             q, fy = (q - 1, fy) if q > 1 else (4, fy - 1)
             start, end = _fy_quarter_bounds(q, fy)
         return Period(f"Q{q} FY{fy:02d}", start, end)
     raise PeriodError(f"unknown period {spec!r}")
 
 
-def _parse(spec: str) -> Period:
+def _parse(spec: str, dates: DataDates) -> Period:
     if m := re.fullmatch(r"week:(\d{4}-\d{2}-\d{2})", spec):
         monday = date.fromisoformat(m[1])
         if monday.weekday() != 0:
@@ -130,21 +139,23 @@ def _parse(spec: str) -> Period:
         if end < start:
             raise PeriodError(f"period ends before it starts: {spec}")
         return Period(f"{_d(start)} – {_d(end)}", start, end)
-    return _named(spec)
+    return _named(spec, dates)
 
 
-def resolve_period(spec: str) -> Period:
-    """Parse a period spec and clip it to the data: never past AS_OF, never before DATA_START."""
+def resolve_period(spec: str, dates: DataDates) -> Period:
+    """Parse a period spec and clip it to the data: never past the as-of date, never before
+    the data starts."""
     try:
-        p = _parse(spec.strip().lower())
+        p = _parse(spec.strip().lower(), dates)
     except ValueError as e:
         raise PeriodError(str(e)) from None
-    if p.start > AS_OF:
-        raise PeriodError(f"{p.label} starts after the as-of date ({_d(AS_OF)}); no data yet")
-    if p.end < DATA_START:
-        raise PeriodError(f"{p.label} ends before the data starts ({_d(DATA_START)})")
-    if p.end > AS_OF:
-        p = Period(f"{p.label} to date", p.start, AS_OF)
-    if p.start < DATA_START:
-        p = Period(p.label, DATA_START, p.end)
+    as_of, start = dates.as_of, dates.data_start
+    if p.start > as_of:
+        raise PeriodError(f"{p.label} starts after the as-of date ({_d(as_of)}); no data yet")
+    if p.end < start:
+        raise PeriodError(f"{p.label} ends before the data starts ({_d(start)})")
+    if p.end > as_of:
+        p = Period(f"{p.label} to date", p.start, as_of)
+    if p.start < start:
+        p = Period(p.label, start, p.end)
     return p

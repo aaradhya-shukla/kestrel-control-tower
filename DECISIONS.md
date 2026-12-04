@@ -44,7 +44,8 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
   open orders and other cancellations excluded. "Delivered orders" means DELIVERED + PARTIAL.
 - **In-full needs a tolerance.** No order in the data is ever filled 100%, whatever its status,
   so strict in-full is ~1% and OTIF 0.7%. I show OTIF at 80/85/90/95% instead of one number.
-- **Periods end on 30 June 2026**, each on its metric's own date: OTIF by order date,
+- **Periods end at the as-of date**, derived at build as the latest order date (30 June 2026;
+  overridable), each on its metric's own date: OTIF by order date,
   on-time and excursions by dispatch date (so 270 July dispatches fall outside on-time).
 - **Region = the order's (outlet's) region.** Every warehouse serves every region, so a
   regional view may filter by any warehouse or route, but only ever sees its own orders.

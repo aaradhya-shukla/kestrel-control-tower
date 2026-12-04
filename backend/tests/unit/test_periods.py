@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from app.core.periods import (
-    AS_OF,
+    DataDates,
     PeriodError,
     complete_weeks,
     fy_quarter,
@@ -13,12 +13,18 @@ from app.core.periods import (
 
 
 def span(spec):
-    p = resolve_period(spec)
+    p = resolve_period(spec, DATES)
     return p.start, p.end
 
 
-def test_as_of_is_fixed():
-    assert AS_OF == date(2026, 6, 30)
+DATES = DataDates(as_of=date(2026, 6, 30), data_start=date(2025, 1, 1))
+AS_OF = DATES.as_of
+
+
+def test_periods_follow_the_dates_passed_in():
+    later = DataDates(as_of=date(2026, 9, 30), data_start=date(2025, 1, 1))
+    assert resolve_period("last_quarter", later).label == "Q2 FY27"
+    assert resolve_period("last_week", later).start == date(2026, 9, 21)
 
 
 def test_last_week_is_last_complete_monday_to_sunday_before_as_of():
@@ -52,13 +58,13 @@ def test_last_complete_week_when_as_of_is_a_sunday():
     ],
 )
 def test_period_specs(spec, expected, label):
-    p = resolve_period(spec)
+    p = resolve_period(spec, DATES)
     assert (p.start, p.end) == expected
     assert p.label == label
 
 
 def test_periods_clip_at_as_of_and_data_start():
-    p = resolve_period("FY27")
+    p = resolve_period("FY27", DATES)
     assert (p.start, p.end, p.label) == (date(2026, 4, 1), AS_OF, "FY27 to date")
     assert span("FY25") == (date(2025, 1, 1), date(2025, 3, 31))
 
@@ -69,7 +75,7 @@ def test_periods_clip_at_as_of_and_data_start():
 )
 def test_bad_periods_rejected(spec):
     with pytest.raises(PeriodError):
-        resolve_period(spec)
+        resolve_period(spec, DATES)
 
 
 def test_fy_quarter():
@@ -86,4 +92,4 @@ def test_complete_weeks_drop_partial_edges():
 
 
 def test_last_week_label_shows_dates():
-    assert resolve_period("last_week").label == "Last week (22 Jun 2026 – 28 Jun 2026)"
+    assert resolve_period("last_week", DATES).label == "Last week (22 Jun 2026 – 28 Jun 2026)"
