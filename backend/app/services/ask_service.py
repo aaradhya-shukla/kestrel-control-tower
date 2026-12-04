@@ -73,6 +73,8 @@ def ask(
 
     for _ in range(max_rounds):
         r = llm.complete(system=system, messages=messages, tools=specs)
+        if r.refused:
+            return reply("declined", r.text or "The model declined to answer this question.")
         if not r.tool_calls:
             answer = (r.text or "").strip()
             g = grounding.check(answer, results, question)
@@ -86,7 +88,7 @@ def ask(
             return reply("answered", answer, grounding=g.to_dict())
 
         messages.append(
-            {"role": "assistant", "content": r.text,
+            {"role": "assistant", "content": r.text, "raw": r.raw,
              "tool_calls": [{"id": c.id, "name": c.name, "args": c.args} for c in r.tool_calls]}
         )  # fmt: skip
         for call in r.tool_calls:
@@ -120,7 +122,9 @@ def ask(
                 return reply("cannot_answer", _cannot_answer_text(out))
             if "error" not in out:
                 results.append(out)
+                record["output"] = out
             messages.append({"role": "tool", "tool_call_id": call.id, "name": call.name,
-                             "content": json.dumps(out, default=str)})  # fmt: skip
+                             "content": json.dumps(out, default=str),
+                             "is_error": "error" in out})  # fmt: skip
 
     return reply("incomplete", f"No answer after {max_rounds} rounds of tool calls.")

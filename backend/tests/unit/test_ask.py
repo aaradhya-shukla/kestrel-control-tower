@@ -101,7 +101,8 @@ def test_sample_questions_route_to_the_governed_tool(data, question, tool, args,
     r, fake = ask(question, [[(tool, args)], lambda results: answer(results[0])])
     body = r.json()
     assert r.status_code == 200 and body["status"] == "answered", body
-    assert body["tool_calls"] == [{"name": tool, "args": args}]
+    assert [(c["name"], c["args"]) for c in body["tool_calls"]] == [(tool, args)]
+    assert body["tool_calls"][0]["output"]  # shown on the ask screen
     assert body["grounding"]["ok"] and body["grounding"]["checked"]
     assert fake.calls[0]["tools"][0]["input_schema"]["additionalProperties"] is False
 

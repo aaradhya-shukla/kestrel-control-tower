@@ -9,7 +9,7 @@ from app.api.routes import analyses, ask, data_quality, explain, health, metrics
 from app.core.config import REPO_ROOT
 from app.core.db import StoreNotReady, current_dates
 from app.core.errors import InvalidRequest, OutOfScope
-from app.llm.client import LLMNotConfigured
+from app.llm.client import LLMNotConfigured, LLMUnavailable
 
 app = FastAPI(title="Kestrel Control Tower")
 app.include_router(health.router)
@@ -49,6 +49,11 @@ def _no_store(_: Request, e: StoreNotReady) -> JSONResponse:
 @app.exception_handler(LLMNotConfigured)
 def _no_llm(_: Request, e: LLMNotConfigured) -> JSONResponse:
     return _error(503, "llm_not_configured", str(e))
+
+
+@app.exception_handler(LLMUnavailable)
+def _llm_down(_: Request, e: LLMUnavailable) -> JSONResponse:
+    return _error(502, "llm_unavailable", f"The language model could not answer: {e}")
 
 
 @app.exception_handler(HTTPException)
