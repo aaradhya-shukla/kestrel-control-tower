@@ -34,3 +34,12 @@ def test_category_only_for_line_grain_metrics():
     reg = load_registry()
     with_category = {n for n, m in reg.items() if "category" in m.breakdowns}
     assert with_category == {"fill_rate_cases", "fill_rate_eaches"}
+
+
+def test_only_excursions_is_indicative_with_its_findings():
+    reg = load_registry()
+    assert {n for n, m in reg.items() if m.caveat} == {"excursions_per_100_chilled"}
+    caveat = reg["excursions_per_100_chilled"].caveat
+    assert caveat["findings"] == ["F-16", "F-17"]
+    assert caveat["text"].startswith("Indicative.")
+    assert "Indicative only" in reg["excursions_per_100_chilled"].description  # the LLM sees it

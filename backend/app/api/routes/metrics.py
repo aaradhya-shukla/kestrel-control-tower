@@ -42,6 +42,8 @@ def list_metrics() -> dict:
                 "filters": list(m.filters),
                 "params": {k: p.default for k, p in m.params.items()},
                 "headline": m.headline,
+                "indicative": m.caveat is not None,
+                "caveat": m.caveat,
                 "owner": m.owner,
             }
             for m in load_registry().values()

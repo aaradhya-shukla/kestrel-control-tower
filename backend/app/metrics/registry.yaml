@@ -94,7 +94,8 @@ metrics:
       Temperature excursions per 100 deliveries that actually carried at least one chilled SKU
       (dairy or frozen, delivered quantity above zero). Only those deliveries are counted, in
       both the excursions and the deliveries.
-      Dated by dispatch date; usually viewed by month.
+      Dated by dispatch date; usually viewed by month. Indicative only: the excursion flag
+      disagrees with recorded temperatures and fires at about 3% on every load type.
     unit: per_100
     precision: 2
     date_basis: dispatch_date
@@ -102,3 +103,9 @@ metrics:
     count_noun: deliveries
     breakdowns: [region, warehouse, route, outlet, channel, week, month, quarter]
     owner: Head of Supply Chain Operations
+    # Shown beside the tile. The definition stays; the source flag is weak.
+    caveat:
+      text: >-
+        Indicative. The excursion flag disagrees with recorded temperatures (16k trips above
+        8 °C unflagged) and fires at about 3% on every load type, chilled or not.
+      findings: [F-16, F-17]

@@ -88,10 +88,19 @@ class Metric:
     params: dict[str, Param] = field(default_factory=dict)
     sensitivity: dict | None = None
     headline: bool = False
+    caveat: dict | None = None  # {text, findings}: marks the metric as indicative
 
     @property
     def filters(self) -> tuple[str, ...]:
         return tuple(d for d in FILTERABLE if d in self.breakdowns)
+
+
+def _caveat(name: str, spec: dict | None) -> dict | None:
+    if spec is None:
+        return None
+    if not spec.get("text") or not spec.get("findings"):
+        raise ValueError(f"registry: {name} caveat needs text and findings")
+    return {"text": " ".join(spec["text"].split()), "findings": list(spec["findings"])}
 
 
 def _metric(name: str, spec: dict) -> Metric:
@@ -129,6 +138,7 @@ def _metric(name: str, spec: dict) -> Metric:
         params=params,
         sensitivity=sensitivity,
         headline=spec.get("headline", False),
+        caveat=_caveat(name, spec.get("caveat")),
     )
 
 

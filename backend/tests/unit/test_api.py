@@ -125,3 +125,10 @@ def test_data_quality_major_findings_lead_in_panel_order(client):
 def test_data_quality_missing_values_render_as_na(client):
     f15 = next(f for f in client.get("/data-quality").json()["findings"] if f["id"] == "F-15")
     assert "held at n/a °C" in f15["summary"]  # fixture has no inventory snapshots
+
+
+def test_excursion_tile_marked_indicative_with_caveat(client):
+    body = client.get("/metrics/excursions_per_100_chilled").json()
+    assert body["indicative"] is True
+    assert body["caveat"]["findings"] == ["F-16", "F-17"]
+    assert client.get("/metrics/fill_rate_cases").json()["indicative"] is False

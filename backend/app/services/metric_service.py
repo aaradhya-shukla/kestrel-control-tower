@@ -51,6 +51,8 @@ class MetricResult:
             "unit": m.unit,
             "count_noun": m.count_noun,
             "date_basis": m.date_basis,
+            "indicative": m.caveat is not None,
+            "caveat": m.caveat,
             "scope": self.scope.to_dict(),
             "period": self.period.to_dict(),
             "params": self.params,
