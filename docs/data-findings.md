@@ -1,30 +1,46 @@
 # Data findings
 
-What the data does, verified against `kestrel_ops.db` (as-of 2026-06-30). IDs refer to the
-decision tracker; "new" marks something found while building. Counts are over the raw tables
-unless stated.
+What the data does, verified against `kestrel_ops.db` (as of 2026-06-30). IDs refer to the
+decision tracker; "new" marks something found while building; KP-numbers are the client's
+issue log. The `/data-quality` panel recomputes these from the data on every request.
+
+## Major findings (front-page panel)
+
+Each was verified on the **clean** data (test outlets excluded). "Tracker figure" is the number
+I was given; where mine differs, the reason is noted rather than the figure copied. Most
+differences are the 3 test outlets: the tracker figures match the raw tables exactly.
+
+| ID | Finding | Tracker figure | Clean count (panel) | Why they differ | Handling |
+|---|---|---|---|---|---|
+| F-01 | No order line is ever delivered in full. | in-full ≈1% at 95% | 0 of 501,116 lines delivered in full; in-full 0.96% at 95%. DELIVERED and PARTIAL orders have the same fill profile (mean 85%). | — | OTIF shown at 80/85/90/95% tolerance. `order_status` is not evidence of a full delivery. |
+| F-02 | Arrival timestamps are unreliable. | ~5,671 arrive before dispatch | 5,651 of 76,649 arrive before dispatch; 67,000 disagree with `delay_minutes` by >5 min. Formats differ by vendor (A `2025-01-04 10:24:00`, B `03-Jan-2025 12:43 PM`); all parse. | Raw: 5,671 | On-time uses `delay_minutes` (D-05). |
+| F-02 | `delay_minutes` agrees with the failure codes. | 19,473 exact | 19,413, 0 mismatches | Raw: 19,473 | Real-data test on raw and clean. |
+| F-08 | Closed and deleted outlets keep ordering. | 2,493; deleted up to 30 Jun 2026 | 2,493 orders after closing (all 55 closed outlets); 4,812 orders from all 42 deleted outlets, the last on 30 Jun 2026. | — | Kept in totals and flagged (D-03); excluded from the lowest-fill outlet ranking. |
+| F-09 | PARTNER_API net value = 1.085 × (gross − discount + tax). | every order, ~₹18.8 cr | 8,233 of 8,233 PARTNER_API orders; ₹18.45 cr overstated. ERP_WEB and SFA_MOBILE are exact. | Raw: ₹18.79 cr | No metric uses net value. This is the real defect behind KP-2301 (gross does reconcile to lines). |
+| F-15 | Frozen goods are banded, shipped and stored as chilled. | peak above −10 °C; stored ~5 °C | 40 of 40 frozen SKUs banded `CHILLED`; all 37,908 frozen loads peak above −10 °C (median 5.5 °C, coldest −7.4 °C); frozen stock held at 5.0 °C on average (2–8 °C). | — | Frozen counts as chilled for excursions. A frozen band is a master-data fix. |
+| F-16 | The excursion flag disagrees with temperature. | ~16,100 above 8 °C unflagged | 16,051 trips above 8 °C unflagged (12,436 of them chilled loads); 89 flagged trips stayed below 0 °C. | Raw: 16,100 | Excursions use the flag as recorded; tile marked indicative. |
+| F-17 | The excursion rate is ~3% whatever the load. | ~3% for every load type | Chilled 3.12%, ambient-only 2.95%, reefer route 3.16%, non-reefer 3.06%. Includes 524 flags on 17,736 deliveries that carried nothing chilled. | — | Ambient-only flags not counted. With F-16, the flag does not look like a cold-chain signal. |
+| F-21 | Credit-note values are implausibly low. | ~₹0.96 cr vs ~₹11.9 cr; ~25% rejected, ~25% pending | ₹0.94 cr credited vs ₹11.66 cr of returned goods at order price; 25.3% REJECTED, 25.1% PENDING, 49.6% APPROVED. | Raw: ₹0.96 cr vs ₹11.94 cr | Returns reported as counts; values carry a caveat (D-10). |
+| F-37 | Order lines carry today's list price. | ~49,204 lines before a later price change | 48,164 lines ordered before a later price change. **Every** line (501,116) is priced at today's list price × case pack. | Raw: 49,204 | Historical values unreliable; service metrics use quantities only. |
+| F-38 | Expiry dates contradict shelf life. | ~98% Bakery, ~95% Dairy | 97.4% of Bakery and 94.3% of Dairy batches have **more** days left than their whole shelf life (34,934 of 36,460). | Comparison, not data: the tracker counts days left **≥** shelf life (98.0% / 94.7%). Exactly equal means made that day, which is plausible, so I count strictly more. | Near-expiry not reported until fixed. |
+| F-40 | The two return sources do not reconcile. | ~31,415 vs ~42,348; ~1,133 in both | `deliveries.returned_cases` 31,332 vs 41,371 case-equivalents in credit notes; only 1,121 of 12,561 credit-noted orders appear in both. | Raw: 31,415 / 42,348 / 1,133 | Returns come from credit notes only. |
+
+## Other findings
 
 | ID | Finding | Evidence | Handling |
 |---|---|---|---|
-| F-02 | Arrival timestamps are unreliable and formatted differently per telematics vendor. | Vendor A `2025-01-04 10:24:00` (50,082 rows), vendor B `03-Jan-2025 12:43 PM` (26,807). All parse. Only 12.7% of parsed arrivals agree with `delay_minutes` within 5 min; 5,651 clean deliveries "arrive" before dispatch. | On-time uses `delay_minutes` (D-05). Parsed arrivals kept for the data-quality panel only. |
-| F-04 / F-34 | Quantity unit is per line. | `order_lines.qty_uom`: 398,741 CASE, 112,775 EACH; `case_pack_at_order` 6–30, never null. | Every line converted to cases and eaches before summing. |
+| F-04 / F-34 | Quantity unit is per line. | Clean: 110,470 of 501,116 lines in EACH; `case_pack_at_order` 6–30, never null. | Every line converted to cases and eaches before summing (naive sum: 88.07% vs 85.88%). |
 | F-07 | Same city, two spellings. | Outlets: Bangalore 16 / Bengaluru 28; New Delhi 11 / Delhi 27. | Canonical mapping in clean; raw value kept as `raw_city`. |
+| F-14 | Short-reason codes are noise. | Every line is short; each carries one of 5 codes (~100k each) with the same average fill (75.7–75.9%). | Not used to explain changes. |
 | KP-2377 | Test outlets in production. | 3 outlets `TST00001–3`, 260 orders. | Excluded everywhere (D-03). |
-| KP-2402 | Return quantity sign is inconsistent. | 900 of 14,000 credit-note lines negative (683 CASE, 217 EACH). | `abs()` then unit conversion; `return_qty_was_negative` kept. |
-| new | The ">120 min late ⇔ failure code" rule is exact. | 19,473 deliveries both ways, 0 mismatches; 19,413 after excluding test outlets, still 0 mismatches. | Real-data test on both raw and clean. |
-| new | Referential integrity holds. | No orphan orders, lines, deliveries or returns; every return joins to its order line with the same UOM, product and order. | Returns use the line's `case_pack_at_order`. |
-| new | Every warehouse serves every region. | On 78% of orders the warehouse's and route's `region_id` differ from the order's; each of the 8 warehouses ships to all 5 regions in similar volumes (e.g. Mumbai DC → Delhi outlets). Outlet region equals order region on 100%. | Region = order region (D-04). Scope refuses other-region region/outlet filters but allows warehouse/route filters, which only narrow the scoped region's orders. |
-| new | No order is ever delivered in full, whatever its status. | 0 of 77,870 orders in the service set reach 100% case fill. DELIVERED and PARTIAL orders have the same profile: mean fill 85%, ~1% at ≥95%, ~18% at ≥90%, ~86% at ≥80%. | In-full is 1.0% and OTIF 0.7% at the 95% tolerance. Shown with the 80/85/90/95% sensitivity table rather than a single number. `order_status` is not evidence of a full delivery. |
-| new | Deliveries dispatched after the as-of date. | 270 deliveries dispatched 1–3 July 2026 for orders placed by 30 June. | Periods end at 30 June on each metric's date basis: excluded from on-time and excursions, counted in OTIF (order-dated). |
-| new | The brief's on-time figure includes test outlets. | Raw deliveries: 72.75% (≈72.8). Clean, dispatched ≤ as-of: 72.74%. | 72.74% is the governed number and the real-data check. |
-| new | Excursion flags on deliveries that carried no chilled SKU. | 524 of 17,736 such deliveries carry `temperature_excursion_flag = 1` (2,364 flags in all; 1,840 on chilled deliveries). | Not counted: excursions per 100 uses chilled deliveries in numerator and denominator (3.12). Counting every flag over chilled deliveries would give 4.01. |
-| new | "Carries a chilled SKU" depends on whether the chilled line was delivered. | A chilled line (`is_chilled = 1`: Dairy, Frozen) with `delivered_qty > 0` gives 3.12 per 100; any chilled line on the order gives 3.13. | Delivered basis: a truck only carries what was delivered. Frozen products are flagged chilled (band `CHILLED`); there is no separate frozen band. |
-| new | Every order line is short. | All 501,116 lines have `delivered_qty < ordered_qty`; each line carries one of 5 short-reason codes (~100k each) with the same average fill (75.7–75.9%). | Why no order reaches full fill. Reason codes are not used to explain changes (F-14). |
-| new | Closed outlets keep ordering after their closing date. | 2,493 orders across all 55 closed outlets. | Kept in totals and flagged (D-03); excluded from the lowest-fill outlet ranking. |
-| new | Deleted outlets have orders. | 4,812 orders across all 42 deleted outlets. | Kept in totals and flagged (D-03). |
-| new | Returns against lines that delivered nothing. | 1,267 of 13,686 credit-note lines; all of them exceed the delivered quantity. | Shown with a caveat on return values. |
-| new | Credit-note `approval_date` is never populated. | 0 of 13,686. | Approval timing not reported. |
+| KP-2402 | Return quantity sign is inconsistent. | Raw: 900 of 14,000 credit-note lines negative; clean: 870 of 13,686. | `abs()` then unit conversion; `return_qty_was_negative` kept. |
+| KP-2301 | Order header value does not reconcile (issue log). | Gross reconciles to lines on every order (0 differ by >₹1). The mismatch is in **net** value for PARTNER_API: see F-09. | Ticket can be re-pointed to F-09. |
+| new | Every warehouse serves every region. | On 78% of orders the warehouse's and route's `region_id` differ from the order's; each warehouse ships to all 5 regions in similar volumes. Outlet region equals order region on 100%. | Region = order region (D-04). Scope refuses other-region region/outlet filters but allows warehouse/route filters, which only narrow the scoped region's orders. |
+| new | "Carries a chilled SKU" depends on what was delivered. | A chilled line with `delivered_qty > 0` gives 3.12 per 100; any chilled line on the order gives 3.13; counting every flag over chilled deliveries gives 4.01. | Delivered basis (a truck only carries what was delivered), both numerator and denominator chilled-only. |
+| new | Deliveries dispatched after the as-of date. | 270 dispatched 1–3 July 2026 for orders placed by 30 June. Returns run to 29 July 2026. | Periods end at 30 June on each metric's date basis: excluded from on-time and excursions, counted in OTIF. |
+| new | The brief's on-time figure includes test outlets. | Raw: 72.75% (≈72.8). Clean, dispatched ≤ as-of: 72.74%. | 72.74% is the governed number. |
+| new | Returns against lines that delivered nothing. | 1,267 of 13,686 credit-note lines. | Caveat on return values. |
+| new | Credit-note `approval_date` never populated. | 0 of 13,686. | Approval timing not reported. |
 | new | Discontinued SKUs ordered after their discontinuation date. | 14,095 lines, 721 outlets, 24 SKUs. | Reported as-is (Q8); the product master's dates may be the error. |
 | new | `orders.created_at` has one format per source system. | ERP_WEB `dd/mm/yyyy hh:mm`, PARTNER_API ISO with `Z`, SFA_MOBILE `yyyy-mm-dd hh:mm:ss`. | Not used; periods use `order_date`. |
-| new | Returns and dispatches dated after the as-of date. | Returns run to 2026-07-29 and dispatches to 2026-07-03. | Shown under "data through" on `/health`; periods stop at 30 June. |
-| KP-2301 | Order header value does not reconcile to line values (issue log). | **Not reproduced:** 0 orders differ from the sum of `line_value_inr` by more than ₹1, in any source system. | No handling needed; listed so the ticket can be closed. |
+| new | Referential integrity holds. | No orphan orders, lines, deliveries or returns; every return joins to its order line with the same UOM, product and order. | Returns use the line's `case_pack_at_order`. |
