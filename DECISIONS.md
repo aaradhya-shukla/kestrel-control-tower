@@ -23,7 +23,11 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
 
 ## What I deliberately did not build
 
-*(pending)*
+- **Returns and near-expiry KPIs, until the source data is fixed.** Credit-note values are a
+  tenth of the goods returned and half the notes are rejected or pending (F-21); the two return
+  sources do not reconcile (F-40); most Bakery and Dairy batches have more days to expiry than
+  their whole shelf life (F-38). A KPI on these would be a governed wrong number. They stay in
+  the data-quality panel with counts, and come back once the client fixes the sources.
 
 ## What I assumed where the brief was unclear or contradicted itself
 
@@ -40,7 +44,7 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
 - **Chilled delivery = a chilled line was actually delivered** (delivered quantity above zero).
   A truck only carries what was delivered; excursions are 3.12 per 100 on that basis. The
   excursion flag itself is weak (flat ~3% on every load type, 16k warm trips unflagged), so
-  the front-page tile will be marked indicative, with the data-quality caveat beside it.
+  the tile is marked indicative (API returns the caveat, F-16/F-17) for the front page.
 - **Arrival timestamps are not used for on-time.** They disagree with `delay_minutes` on
   ~87% of deliveries and some precede dispatch; `delay_minutes` is used instead.
 - **Ingest state lives outside the analytical store** (a small SQLite file), so rebuilding
