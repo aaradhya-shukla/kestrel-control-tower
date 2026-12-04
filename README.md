@@ -27,6 +27,10 @@ The pack is mounted read-only. The app copies `kestrel_ops.db` into its own data
 before building, and never writes to the original. If `PACK_PATH` is unset or wrong, the app
 stops at startup and names the file it expected.
 
+The build writes to `DATA_DIR` (default `./data`, gitignored): a copy of the SQLite file,
+`kestrel.duckdb` (the analytical store) and `ingest.sqlite` (run log). The first build downloads
+DuckDB's `sqlite` extension once, so it needs network access that one time.
+
 ## Partner API key
 
 The mock carrier billing API ships with the pack. Its key is printed in the pack, in
@@ -42,7 +46,7 @@ Without it the app still opens; the freight tile says the key is missing.
 ```bash
 docker compose up    # (pending) partner API + app on http://localhost:8000
 make dev             # non-Docker: API with reload on :8000
-make build           # (pending) copy the DB and build the DuckDB store
+make build           # copy the DB and build the DuckDB store (~1 s)
 make test            # ruff + unit + golden (+ realdata checks when the DB is present)
 ```
 
