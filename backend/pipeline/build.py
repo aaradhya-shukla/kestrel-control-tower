@@ -12,10 +12,10 @@ from pathlib import Path
 
 import duckdb
 
+from app.core.db import STORE_NAME as LIVE_NAME
 from pipeline.ingest.run_log import record_run
 
 SOURCE_NAME = "kestrel_ops.db"
-LIVE_NAME = "kestrel.duckdb"
 SQL_DIR = Path(__file__).parent / "sql"
 LAYERS = ("raw", "clean", "marts")
 

@@ -124,7 +124,7 @@ def _row(metric: Metric, key, label, num, den, count) -> Row:
     return Row(key, label, value, format_value(metric, value), num, den, count or 0)
 
 
-def _built_at(con: duckdb.DuckDBPyConnection) -> str | None:
+def built_at(con: duckdb.DuckDBPyConnection) -> str | None:
     row = con.execute("SELECT built_at FROM build_info").fetchone()
     return row[0].isoformat() if row else None
 
@@ -180,7 +180,7 @@ def compute_metric(
         rows = [_row(metric, *r) for r in con.execute(sql, args).fetchall()]
 
     return MetricResult(
-        metric, scope, resolved_period, bound, resolved, breakdown, total, rows, _built_at(con)
+        metric, scope, resolved_period, bound, resolved, breakdown, total, rows, built_at(con)
     )
 
 
