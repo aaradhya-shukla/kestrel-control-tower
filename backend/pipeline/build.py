@@ -31,7 +31,8 @@ class BuildResult:
     raw_rows: int
 
 
-def source_db_path(pack_path: str | None) -> Path:
+def source_db_path(pack_path: str | None, shown_as: str | None = None) -> Path:
+    """`shown_as` is the path the user set, when it differs from ours (e.g. mounted in Docker)."""
     if not pack_path:
         raise BuildError(
             "PACK_PATH is not set. Set it to the assignment pack folder "
@@ -39,7 +40,11 @@ def source_db_path(pack_path: str | None) -> Path:
         )
     path = Path(pack_path).expanduser() / "data" / SOURCE_NAME
     if not path.is_file():
-        raise BuildError(f"PACK_PATH is set to {pack_path!r}, but {path} does not exist.")
+        where = shown_as or pack_path
+        raise BuildError(
+            f"PACK_PATH is set to {where!r}, but it has no data/{SOURCE_NAME} "
+            f"(expected {Path(where) / 'data' / SOURCE_NAME})."
+        )
     return path
 
 
@@ -94,9 +99,9 @@ def build_duckdb(sqlite_path: Path, live_path: Path) -> BuildResult:
     return BuildResult(live_path, time.perf_counter() - started, raw_rows)
 
 
-def build(pack_path: str | None, data_dir: Path) -> BuildResult:
+def build(pack_path: str | None, data_dir: Path, shown_as: str | None = None) -> BuildResult:
     """Full build. Config errors are raised before anything is logged or written."""
-    source = source_db_path(pack_path)
+    source = source_db_path(pack_path, shown_as)
     started = time.perf_counter()
     with record_run(data_dir, "ops_db") as run:
         result = build_duckdb(copy_source(source, data_dir), data_dir / LIVE_NAME)

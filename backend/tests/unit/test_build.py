@@ -29,7 +29,7 @@ def test_pack_path_unset_names_variable_and_file():
 
 
 def test_pack_path_wrong_names_expected_file(tmp_path):
-    with pytest.raises(BuildError, match=r"data/kestrel_ops\.db does not exist"):
+    with pytest.raises(BuildError, match=r"has no data/kestrel_ops\.db"):
         source_db_path(str(tmp_path))
 
 
@@ -37,7 +37,7 @@ def test_cli_reports_missing_pack_path_without_traceback(monkeypatch, capsys):
     monkeypatch.delenv("PACK_PATH", raising=False)
     assert main(["build"]) == 1
     err = capsys.readouterr().err
-    assert "PACK_PATH is not set" in err
+    assert err.startswith("kestrel: PACK_PATH is not set")
     assert "Traceback" not in err
 
 
@@ -93,3 +93,17 @@ def test_failed_build_keeps_previous_live_file(tmp_path, monkeypatch):
         "kestrel.duckdb",
         "kestrel_ops.db",
     ]
+
+
+def test_wrong_pack_path_message_names_the_users_path(tmp_path):
+    with pytest.raises(
+        BuildError, match=r"PACK_PATH is set to '/Users/me/pack'.*/Users/me/pack/data"
+    ):
+        source_db_path(str(tmp_path), shown_as="/Users/me/pack")
+
+
+def test_serve_with_missing_pack_path_exits_cleanly(monkeypatch, capsys):
+    monkeypatch.delenv("PACK_PATH", raising=False)
+    assert main(["serve"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("kestrel: PACK_PATH is not set") and "Traceback" not in err

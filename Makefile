@@ -6,8 +6,8 @@ BACKEND := backend
 
 .PHONY: dev test build lint
 
-dev:  ## run the API locally with reload on :8000
-	cd $(BACKEND) && uv run uvicorn app.main:app --reload --port 8000
+dev:  ## build the store, then serve the API with reload on :8000
+	cd $(BACKEND) && uv run kestrel serve --reload
 
 build:  ## copy the ops DB from PACK_PATH and build the DuckDB store
 	cd $(BACKEND) && uv run kestrel build
