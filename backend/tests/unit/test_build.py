@@ -1,6 +1,7 @@
 import duckdb
 import pytest
 
+from app.core.db import live_store
 from pipeline import build as build_mod
 from pipeline.build import BuildError, build, source_db_path
 from pipeline.cli import main
@@ -62,16 +63,19 @@ def test_build_copies_source_and_creates_all_raw_tables(tmp_path):
     con.close()
 
 
-def test_build_swaps_atomically_and_leaves_no_temp_files(tmp_path):
+def files(data):
+    return sorted("store_*" if p.name.startswith("store_") else p.name for p in data.iterdir())
+
+
+def test_build_publishes_a_new_store_and_leaves_no_temp_files(tmp_path):
     pack = make_pack(tmp_path / "pack")
     data = tmp_path / "data"
-    build(str(pack), data)
-    build(str(pack), data)
-    assert sorted(p.name for p in data.iterdir()) == [
-        "ingest.sqlite",
-        "kestrel.duckdb",
-        "kestrel_ops.db",
-    ]
+    first = build(str(pack), data)
+    second = build(str(pack), data)
+    assert first.path != second.path
+    assert live_store(data) == second.path
+    # the previous store stays for the grace period; nothing half-built is left behind
+    assert files(data) == ["current_store", "ingest.sqlite", "kestrel_ops.db", "store_*", "store_*"]
 
 
 def test_failed_build_keeps_previous_live_file(tmp_path, monkeypatch):
@@ -88,11 +92,8 @@ def test_failed_build_keeps_previous_live_file(tmp_path, monkeypatch):
         build(str(pack), data)
 
     assert first.path.read_bytes() == live_before
-    assert sorted(p.name for p in data.iterdir()) == [
-        "ingest.sqlite",
-        "kestrel.duckdb",
-        "kestrel_ops.db",
-    ]
+    assert live_store(data) == first.path
+    assert files(data) == ["current_store", "ingest.sqlite", "kestrel_ops.db", "store_*"]
 
 
 def test_wrong_pack_path_message_names_the_users_path(tmp_path):

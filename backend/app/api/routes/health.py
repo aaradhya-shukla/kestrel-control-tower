@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.core.db import StoreNotReady, connect
+from app.core.db import StoreNotReady, connect, store_path
 from app.core.periods import AS_OF
 from pipeline.ingest.run_log import last_runs
 
@@ -36,6 +36,7 @@ def health():
         "ask": {"llm_configured": settings.anthropic_api_key is not None},
     }
     try:
+        store = store_path().name
         con = connect()
     except StoreNotReady as e:
         return JSONResponse({"status": "no_store", "message": str(e), **body}, status_code=503)
@@ -52,6 +53,7 @@ def health():
         con.close()
     return {
         "status": "ok",
+        "store": store,
         "data_built_at": built.isoformat(),
         "build_seconds": round(seconds, 2),
         "raw_rows": raw_rows,

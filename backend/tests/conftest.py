@@ -41,7 +41,7 @@ def built(tmp_path: Path) -> Callable[[Rows], duckdb.DuckDBPyConnection]:
 
     def _build(rows: Rows) -> duckdb.DuckDBPyConnection:
         src = write_ops_db(tmp_path / "ops.db", rows)
-        result = build_duckdb(src, tmp_path / "kestrel.duckdb")
+        result = build_duckdb(src, tmp_path / "data")
         con = duckdb.connect(str(result.path), read_only=True)
         cons.append(con)
         return con

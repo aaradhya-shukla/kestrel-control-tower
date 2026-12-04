@@ -24,6 +24,7 @@ def test_health_reports_build_ingest_runs_and_freshness(client):
     assert body["status"] == "ok"
     assert body["as_of"] == "2026-06-30"
     assert body["build_seconds"] >= 0 and body["data_built_at"]
+    assert body["store"].startswith("store_") and body["store"].endswith(".duckdb")
     assert body["data_through"]["orders"] == "2026-06-22"
     assert [(run["source"], run["status"]) for run in body["ingest_runs"]] == [
         ("ops_db", "succeeded")

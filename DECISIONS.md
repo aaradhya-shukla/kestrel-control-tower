@@ -6,9 +6,13 @@ One page. Updated at the end of every build step.
 
 So far: the pipeline, the metric layer and the API, started by one `docker compose up`
 (about 14 s from a fresh clone). No front page or ask screen yet.
-- `kestrel build` copies the client's SQLite file out of the pack, builds DuckDB into a new
-  file (`raw → clean → marts`) and atomically swaps it in; a failed build leaves the previous
-  store serving. 1.3 s end to end on an M3.
+- `kestrel build` copies the client's SQLite file out of the pack and builds DuckDB
+  (`raw → clean → marts`) into a new **versioned** file, then atomically repoints a small
+  pointer file at it; a failed build leaves the previous store serving. 1.3 s on an M3.
+  Versioned, not renamed over one path: DuckDB reuses its in-process instance for a path while
+  any connection is open, so a renamed file stayed invisible to the running API (reproduced,
+  and tested). A new path per build makes the next request see it with no restart; old stores
+  are deleted after a 10-minute grace period.
 - Clean converts every order line to cases and eaches, removes test outlets and everything
   attached to them, flags closed/deleted outlets, drops personal data, canonicalises cities.
 - Six governed metrics in `registry.yaml`, one SQL template each: fill rate (cases, headline;

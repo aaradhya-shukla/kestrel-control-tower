@@ -1,7 +1,8 @@
-"""Copy the ops DB out of the pack, build DuckDB into a new file, then atomically swap it in.
+"""Copy the ops DB out of the pack, build DuckDB into a new versioned file, then publish it.
 
-The API opens a fresh read-only connection per request, so readers holding the old file
-keep reading the old inode until they close; new requests see the new file.
+Each build writes `store_<timestamp>.duckdb` and atomically repoints `current_store` at it
+(see app/core/db.py for why the path must change on every build). Readers of the previous
+store keep their snapshot; the next request opens the new one.
 """
 
 import os
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import duckdb
 
-from app.core.db import STORE_NAME as LIVE_NAME
+from app.core import db as store
 from pipeline.ingest.run_log import record_run
 
 SOURCE_NAME = "kestrel_ops.db"
@@ -63,10 +64,16 @@ def _remove(path: Path) -> None:
         p.unlink(missing_ok=True)
 
 
-def build_duckdb(sqlite_path: Path, live_path: Path) -> BuildResult:
+def build_duckdb(
+    sqlite_path: Path, data_dir: Path, grace_seconds: float = store.GRACE_SECONDS
+) -> BuildResult:
+    """Build a new store, publish it as live, then clean up long-superseded stores."""
     started = time.perf_counter()
-    tmp = live_path.with_name(f"{live_path.stem}.building.duckdb")
-    _remove(tmp)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    for leftover in data_dir.glob(f"{store.STORE_PREFIX}*{store.BUILDING_SUFFIX}*"):
+        leftover.unlink()  # from a build that crashed; never live
+    final = data_dir / store.new_store_name()
+    tmp = final.with_name(final.stem + store.BUILDING_SUFFIX + store.STORE_SUFFIX)
     con = duckdb.connect(str(tmp))
     try:
         con.execute("INSTALL sqlite; LOAD sqlite;")
@@ -95,8 +102,10 @@ def build_duckdb(sqlite_path: Path, live_path: Path) -> BuildResult:
         _remove(tmp)
         raise
     con.close()
-    os.replace(tmp, live_path)
-    return BuildResult(live_path, time.perf_counter() - started, raw_rows)
+    os.replace(tmp, final)
+    store.publish(data_dir, final)
+    store.cleanup(data_dir, grace_seconds)
+    return BuildResult(final, time.perf_counter() - started, raw_rows)
 
 
 def build(pack_path: str | None, data_dir: Path, shown_as: str | None = None) -> BuildResult:
@@ -104,6 +113,6 @@ def build(pack_path: str | None, data_dir: Path, shown_as: str | None = None) ->
     source = source_db_path(pack_path, shown_as)
     started = time.perf_counter()
     with record_run(data_dir, "ops_db") as run:
-        result = build_duckdb(copy_source(source, data_dir), data_dir / LIVE_NAME)
+        result = build_duckdb(copy_source(source, data_dir), data_dir)
         run.rows = result.raw_rows
     return BuildResult(result.path, time.perf_counter() - started, result.raw_rows)

@@ -9,6 +9,7 @@ are recorded here too.
 | 2026-12-04 | 1b — pipeline: build, raw, clean, run log | 0.3 | `kestrel build`, atomic swap, clean layer, ingest run log, unit + real-data tests. No metrics. |
 | 2026-12-04 | 1c — metric layer | 1.0 (estimate) | Verified section 7 in SQL first (on-time mismatch reported and resolved), marts, periods, registry + 6 templates, metric service with scope, golden + real-data tests. |
 | 2026-12-04 | 1d — chilled redefinition, API, Docker, cold start | 1.0 (estimate) | Routes, data-quality panel, `kestrel serve`, Compose with partner API, cold-start proof from a fresh clone. |
+| 2026-12-04 | 1e — panel IDs, store swap safety, CI image build | 1.0 (estimate) | Verified F-01–F-40 on clean data; versioned stores with pointer (stale-handle bug reproduced first); Docker build job in CI. |
 
 ## Measurements
 

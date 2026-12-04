@@ -3,8 +3,7 @@
 import duckdb
 import pytest
 
-from app.core.config import get_settings
-from pipeline.build import LIVE_NAME
+from app.core.db import StoreNotReady, store_path
 
 
 def pytest_collection_modifyitems(items):
@@ -15,9 +14,10 @@ def pytest_collection_modifyitems(items):
 
 @pytest.fixture(scope="session")
 def db():
-    path = get_settings().data_dir / LIVE_NAME
-    if not path.exists():
-        pytest.skip(f"no built store at {path}; run `make build` to enable real-data checks")
+    try:
+        path = store_path()
+    except StoreNotReady as e:
+        pytest.skip(f"{e}; real-data checks need a built store")
     con = duckdb.connect(str(path), read_only=True)
     yield con
     con.close()
