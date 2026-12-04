@@ -10,6 +10,7 @@ are recorded here too.
 | 2026-12-04 | 1c — metric layer | 1.0 (estimate) | Verified section 7 in SQL first (on-time mismatch reported and resolved), marts, periods, registry + 6 templates, metric service with scope, golden + real-data tests. |
 | 2026-12-04 | 1d — chilled redefinition, API, Docker, cold start | 1.0 (estimate) | Routes, data-quality panel, `kestrel serve`, Compose with partner API, cold-start proof from a fresh clone. |
 | 2026-12-04 | 1e — panel IDs, store swap safety, CI image build | 1.0 (estimate) | Verified F-01–F-40 on clean data; versioned stores with pointer (stale-handle bug reproduced first); Docker build job in CI. |
+| 2026-12-04 | 1f — milestone review fixes | 1.5 (estimate) | Sensitivity window bug, personal data never loaded, offline build, derived as-of, ports, national data-quality, real-data pins, docs. |
 
 ## Measurements
 
@@ -20,6 +21,7 @@ are recorded here too.
 | Before marts (step 1b) | 1.1 s, 24 MB | same |
 | Build inside the app container at startup | 1.7–1.8 s | Docker Desktop 28.5.1 on the M3 |
 | `kestrel build` after the offline loader (Python `sqlite3` → CSV → DuckDB, no extension) | 3.7–3.8 s (3 runs) | Apple M3, 2026-12-04; the raw load is ~3.0 s of it, identical output to the extension load |
+| Build inside the app container, offline loader | 4.7 s | Docker Desktop on the M3, 2026-12-04; `docker compose up --build --wait` healthy in 15 s |
 
 ## Cold-start proof (2026-12-04)
 
