@@ -4,59 +4,89 @@ One governed definition per supply-chain metric (fill rate, OTIF, excursions, fr
 shown on one front page and reachable through plain-English questions, with data-quality
 problems surfaced rather than hidden. Read [`DECISIONS.md`](DECISIONS.md) first.
 
-> **Status:** scaffold only. Sections marked *(pending)* are filled in as each step lands.
+> **Status:** the API, metrics and data-quality findings run end to end. The front page and
+> ask screen are next; until then `http://localhost:8000` shows a placeholder and `/docs` the API.
 
-## Prerequisites
+## Cold start (one command)
 
-- Docker with Compose (documented path), **or** for the non-Docker path:
-  [uv](https://docs.astral.sh/uv/) (installs Python 3.12 itself), `make`, and Node 20+ for the frontend.
-- The assignment pack, unzipped anywhere on disk. It is **not** in this repo.
+Needs Docker with Compose, and the assignment pack unzipped anywhere on disk (it is **not** in
+this repo).
+
+```bash
+git clone <this repo> && cd kestrel-control-tower
+cp .env.example .env
+# edit .env: PACK_PATH=/absolute/path/to/FDE_Assignment_Pack_Kestrel_v1.1   (no ~)
+docker compose up
+```
+
+Then open <http://localhost:8000/health>, or try
+<http://localhost:8000/metrics/fill_rate_cases?period=Q1%20FY27&breakdown=region>.
+
+Measured from a fresh clone on an M3 laptop: about **14 s** to a healthy `/health` with no
+Docker layer cache, 8 s when layers are cached (base images already pulled; see
+`docs/time-log.md`). The app copies the database and builds its store (about 2 s) before it
+starts serving.
 
 ## Where the pack goes
 
-Set `PACK_PATH` to the pack's root folder, the one containing `data/kestrel_ops.db` and
-`partner_api/server.py`:
+`PACK_PATH` is the pack's root folder, the one containing `data/kestrel_ops.db` and
+`partner_api/server.py`. Use an absolute path. The pack is mounted read-only; the app copies
+`kestrel_ops.db` into its own data volume and never writes to the original.
 
-```bash
-cp .env.example .env
-# then edit .env, e.g.
-PACK_PATH=/Users/you/Downloads/FDE_Assignment_Pack_Kestrel_v1.1
-```
-
-The pack is mounted read-only. The app copies `kestrel_ops.db` into its own data folder
-before building, and never writes to the original. If `PACK_PATH` is unset or wrong, the app
-stops at startup and names the file it expected.
-
-The build writes to `DATA_DIR` (default `./data`, gitignored): a copy of the SQLite file,
-`kestrel.duckdb` (the analytical store) and `ingest.sqlite` (run log). The first build downloads
-DuckDB's `sqlite` extension once, so it needs network access that one time.
+If something is wrong, startup stops with one line:
+- unset: `required variable PACK_PATH is missing a value: Set PACK_PATH in .env ...`
+- a folder without the database: `kestrel: PACK_PATH is set to '<path>', but it has no data/kestrel_ops.db (expected ...)`
+- a path that does not exist: Docker Desktop refuses the mount ("path is not shared"); fix
+  the path in `.env`.
 
 ## Partner API key
 
-The mock carrier billing API ships with the pack. Its key is printed in the pack, in
-`partner_api/server.py` (module docstring and the `API_KEY` constant) and in
-`03_External_Sources.md` under "Auth". Copy it into `.env` as `PARTNER_API_KEY`.
-Without it the app still opens; the freight tile says the key is missing.
+The mock carrier billing API ships with the pack and runs as the `partner-api` service. Its key
+is printed in the pack, in `partner_api/server.py` (module docstring and the `API_KEY` constant)
+and in `03_External_Sources.md` under "Auth". Copy it into `.env` as `PARTNER_API_KEY`.
+Without it the app still opens; `/health` (and later the freight tile) says
+`freight not loaded: PARTNER_API_KEY not set`. Inside Compose the app reaches the API at
+`http://partner-api:8088`; it never waits for it.
 
-`ANTHROPIC_API_KEY` is optional. Without it the ask screen shows the committed answers in
+`ANTHROPIC_API_KEY` is optional. Without it the ask screen will show the committed answers in
 `docs/transcripts/`.
 
-## Run
+## API
+
+| Route | What |
+|---|---|
+| `GET /health` | Build time, rows, data-through dates, ingest runs, freight and LLM status |
+| `GET /metrics` | The governed metrics, with definitions, breakdowns and filters |
+| `GET /metrics/{name}` | `period` (`all_time`, `last_week`, `Q1 FY27`, `month:2026-06`, ...), `breakdown`, filters (`warehouse`, `route`, `outlet`, `channel`, `category`, `filter_region`), `tolerance`, `on_time_minutes` |
+| `GET /metrics/{name}/sensitivity` | OTIF at 80/85/90/95% tolerance |
+| `GET /data-quality` | Data-quality findings, counted from the data on each request |
+
+`region` on any route sets the view's scope (e.g. `?region=South`). Asking for another
+region or one of its outlets inside that view returns `403 out of scope: this view is limited
+to South`, never South's numbers. Every response carries `as_of` (2026-06-30).
+
+## Without Docker
+
+Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself) and `make`.
 
 ```bash
-docker compose up    # (pending) partner API + app on http://localhost:8000
-make dev             # non-Docker: API with reload on :8000
-make build           # copy the DB and build the DuckDB store (~1 s)
-make test            # ruff + unit + golden (+ realdata checks when the DB is present)
+make dev     # build the store from PACK_PATH (in .env), then serve on :8000 with reload
+make build   # build only
+make test    # ruff + unit + golden (+ real-data checks when a built store exists)
 ```
+
+The build writes to `DATA_DIR` (default `./data`, gitignored): a copy of the SQLite file,
+`kestrel.duckdb` (the analytical store) and `ingest.sqlite` (run log). Outside Docker the first
+build downloads DuckDB's `sqlite` extension once (the Docker image has it built in).
 
 ## Repo map
 
 | Path | What |
 |---|---|
-| `backend/pipeline/` | DB copy, DuckDB build (`raw → clean → marts` SQL), freight ingest |
-| `backend/app/metrics/` | `registry.yaml` + one SQL template per metric/analysis |
-| `backend/app/` | FastAPI routes, scope enforcement, ask-anything (LLM tools + grounding) |
-| `backend/tests/` | `unit/`, `golden/` (hand-computed fixtures), `realdata/`, `evals/` |
-| `frontend/` | React + Vite front page and ask screen *(pending)* |
-| `docs/` | data findings, architecture, price-scraper design, time log, transcripts |
+| `backend/pipeline/` | DB copy, DuckDB build (`raw → clean → marts` SQL), `kestrel` CLI, ingest run log |
+| `backend/app/metrics/` | `registry.yaml` + one SQL template per metric |
+| `backend/app/` | FastAPI routes, scope enforcement, metric and data-quality services |
+| `backend/tests/` | `unit/`, `golden/` (hand-computed fixtures), `realdata/` |
+| `docker/`, `docker-compose.yml` | partner API and app images, one-command start |
+| `frontend/` | React + Vite front page and ask screen *(next)* |
+| `docs/` | data findings, time log |

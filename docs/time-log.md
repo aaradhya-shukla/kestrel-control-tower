@@ -8,6 +8,7 @@ are recorded here too.
 | 2026-12-04 | 1a — scaffold repo | 0.1 | Layout, tooling, CI, doc skeletons. No data logic. |
 | 2026-12-04 | 1b — pipeline: build, raw, clean, run log | 0.3 | `kestrel build`, atomic swap, clean layer, ingest run log, unit + real-data tests. No metrics. |
 | 2026-12-04 | 1c — metric layer | 1.0 (estimate) | Verified section 7 in SQL first (on-time mismatch reported and resolved), marts, periods, registry + 6 templates, metric service with scope, golden + real-data tests. |
+| 2026-12-04 | 1d — chilled redefinition, API, Docker, cold start | 1.0 (estimate) | Routes, data-quality panel, `kestrel serve`, Compose with partner API, cold-start proof from a fresh clone. |
 
 ## Measurements
 
@@ -16,5 +17,22 @@ are recorded here too.
 | `kestrel build` end to end (copy 99 MB SQLite + raw + clean + marts + swap; blocks startup) | 1.3 s (3 runs, all 1.3 s) | Apple M3, local SSD, 2026-12-04 |
 | Built store size | 72 MB DuckDB (raw + clean + marts) | same |
 | Before marts (step 1b) | 1.1 s, 24 MB | same |
+| Build inside the app container at startup | 1.7–1.8 s | Docker Desktop 28.5.1 on the M3 |
+
+## Cold-start proof (2026-12-04)
+
+Fresh `git clone` into a temp folder, `cp .env.example .env`, set only `PACK_PATH`
+(no partner or Anthropic key), then:
+
+| Run | Time to `/health` 200 | Notes |
+|---|---|---|
+| `docker compose build --no-cache` + `docker compose up -d` | 14 s (11 s build, 3 s start) | No layer cache; base images (python:3.12-slim, node:20-slim, uv) were already on the machine from an earlier build |
+| `docker compose up -d --wait` after removing the images | 8 s | Literal one command; builds from cached layers |
+| First image build on this machine, base images pulled | ~25 s | From the first `docker compose build` in the working repo |
+
+Both runs returned `/health` 200 (`status: ok`, freight "not loaded: PARTNER_API_KEY not
+set") and `/metrics/fill_rate_cases` 200 (84.5%, as of 2026-06-30). A South-scoped request for
+outlet OUT00001 returned 403 "out of scope: this view is limited to South". Both containers
+reported healthy. On a machine without the base images, add their download time.
 
 The first build on a fresh machine also downloads DuckDB's `sqlite` extension once (not timed above).

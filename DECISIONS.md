@@ -4,7 +4,8 @@ One page. Updated at the end of every build step.
 
 ## What I built
 
-So far: the data pipeline and the metric layer (no API or UI yet).
+So far: the pipeline, the metric layer and the API, started by one `docker compose up`
+(about 14 s from a fresh clone). No front page or ask screen yet.
 - `kestrel build` copies the client's SQLite file out of the pack, builds DuckDB into a new
   file (`raw → clean → marts`) and atomically swaps it in; a failed build leaves the previous
   store serving. 1.3 s end to end on an M3.
@@ -16,6 +17,8 @@ So far: the data pipeline and the metric layer (no API or UI yet).
   breakdown; every number comes back with its definition, counts, `as_of` and build time.
 - Region scope is enforced server-side: asking outside it is refused, never answered with the
   scoped region's numbers.
+- `/data-quality` counts 16 findings from the data on every request; `/health` reports build
+  time, data-through dates, ingest runs and why freight is not loaded.
 
 ## What I deliberately did not build
 
@@ -33,6 +36,8 @@ So far: the data pipeline and the metric layer (no API or UI yet).
   on-time and excursions by dispatch date (so 270 July dispatches fall outside on-time).
 - **Region = the order's (outlet's) region.** Every warehouse serves every region, so a
   regional view may filter by any warehouse or route, but only ever sees its own orders.
+- **Chilled delivery = a chilled line was actually delivered** (delivered quantity above zero).
+  A truck only carries what was delivered; excursions are 3.12 per 100 on that basis.
 - **Arrival timestamps are not used for on-time.** They disagree with `delay_minutes` on
   ~87% of deliveries and some precede dispatch; `delay_minutes` is used instead.
 - **Ingest state lives outside the analytical store** (a small SQLite file), so rebuilding
