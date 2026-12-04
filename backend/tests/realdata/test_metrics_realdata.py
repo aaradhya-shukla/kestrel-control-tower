@@ -88,7 +88,7 @@ def test_west_weekly_standard_deviation(db, west):
 
 def test_excursions_per_100_chilled_all_time(db):
     assert compute_metric(db, "excursions_per_100_chilled").total.value == pytest.approx(
-        3.13, abs=TOL
+        3.12, abs=TOL
     )
 
 

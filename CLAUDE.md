@@ -148,7 +148,7 @@ Exclude `OPEN` orders, all other cancellations, and test outlets.
 | `on_time_rate` | deliveries with `delay_minutes ≤ 60` / deliveries (window configurable); by dispatch date |
 | `in_full_rate` | orders whose case fill ≥ tolerance (default 0.95, configurable) / orders. CR03 cancels fail; by order date |
 | `otif_rate` | orders both on time and in full / orders. CR03 cancels fail. **By order date** (it mixes order and delivery facts, so the order decides the period). Expose a sensitivity table at 0.80/0.85/0.90/0.95 |
-| `excursions_per_100_chilled` | Σ `temperature_excursion_flag` over deliveries carrying ≥1 chilled SKU / those same deliveries × 100, by dispatch month. **Both** numerator and denominator are restricted to chilled deliveries (excursion flags on ambient-only deliveries are a data-quality finding, not counted) |
+| `excursions_per_100_chilled` | Σ `temperature_excursion_flag` over deliveries carrying ≥1 chilled SKU (a chilled line with `delivered_qty > 0`) / those same deliveries × 100, by dispatch month. **Both** numerator and denominator are restricted to chilled deliveries (excursion flags on ambient-only deliveries are a data-quality finding, not counted) |
 | `freight_cost_per_case` | Σ invoice cost / Σ delivered cases, per warehouse and period. Show **base** (`amount`) and **all-in** (base × (1 + `fuel_surcharge_pct`/100) + `detention_charge`) separately. Paise ÷ 100. Assign each invoice to a period by its `service_date` as given (a plain date; no timezone conversion). Disputed invoices shown separately (D-11) |
 
 Breakdowns: region, warehouse, route, outlet, channel, category, week, month, quarter.
@@ -193,7 +193,7 @@ numbers. **Do not decompose by short reason code:** those codes are uniformly di
 | West (region_id 1) week of 2026-06-15 / 2026-06-22 | 85.30% / 81.94% |
 | West CR03 cancellations in those weeks | 1 / 6 |
 | West weekly case-fill sample standard deviation (77 complete Monday–Sunday weeks, 2025-01-06 to 2026-06-28) | ≈1.19 pts (1.18 population) |
-| `excursions_per_100_chilled`, all time | 3.13 |
+| `excursions_per_100_chilled`, all time | 3.12 (a delivery carries a chilled SKU only if a chilled line has `delivered_qty > 0`; a truck only carries what was delivered. Counting ordered lines gave 3.13) |
 | On-time (`delay_minutes ≤ 60`), all time on the clean definition (test outlets excluded, dispatched ≤ as-of) | 72.74% (the original ≈72.8 was computed on raw deliveries including test outlets) |
 | Rows with `delay_minutes > 120` ⇔ `failure_reason_code` present | 19,473, exact match |
 | Test outlets / their orders | 3 / 260 |

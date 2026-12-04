@@ -85,6 +85,14 @@ def test_deliveries_flag_chilled_from_order_lines(built):
     ).fetchall() == [(1, False), (2, True)]
 
 
+def test_chilled_line_delivered_zero_does_not_make_a_chilled_delivery(built):
+    rows = dict(ROWS, order_lines=[line(1, 1, 10, 10), line(6, 1, 5, 0, product_id=2)])
+    con = built(rows)
+    assert con.execute(
+        "SELECT carries_chilled FROM marts.service_deliveries WHERE delivery_id = 1"
+    ).fetchone() == (False,)
+
+
 def test_build_fails_if_an_order_has_two_deliveries(built):
     rows = dict(ROWS, deliveries=[delivery(1, 1), delivery(2, 1)])
     with pytest.raises(duckdb.Error, match="more than one delivery"):
