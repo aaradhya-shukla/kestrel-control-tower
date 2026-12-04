@@ -133,3 +133,35 @@ def test_excursion_tile_marked_indicative_with_caveat(client):
     assert body["indicative"] is True
     assert body["caveat"]["findings"] == ["F-16", "F-17"]
     assert client.get("/metrics/fill_rate_cases").json()["indicative"] is False
+
+
+def test_sensitivity_uses_the_requested_on_time_window(tmp_path, monkeypatch):
+    # two fully filled orders, one 45 min late: on time at the 60-min default, late at 30
+    rows = {
+        "outlets": [{"outlet_id": 1, "outlet_code": "OUT00001", "region_id": 1}],
+        "products": [{"product_id": 1, "category": "Staples", "is_chilled": 0}],
+        "orders": [
+            {"order_id": i, "outlet_id": 1, "region_id": 1, "order_date": "2026-06-22",
+             "order_status": "DELIVERED"} for i in (1, 2)
+        ],
+        "order_lines": [
+            {"order_line_id": i, "order_id": i, "product_id": 1, "qty_uom": "CASE",
+             "case_pack_at_order": 12, "ordered_qty": 10, "delivered_qty": 10} for i in (1, 2)
+        ],
+        "deliveries": [
+            {"delivery_id": i, "order_id": i, "telematics_vendor": "TELEMATICS_A",
+             "dispatch_datetime": "2026-06-22 06:00:00", "delay_minutes": delay}
+            for i, delay in ((1, 45), (2, 0))
+        ],
+    }  # fmt: skip
+    data = tmp_path / "data"
+    build(str(make_pack(tmp_path / "pack", rows)), data)
+    monkeypatch.setenv("DATA_DIR", str(data))
+    client = TestClient(app)
+
+    body = client.get("/metrics/otif_rate/sensitivity", params={"on_time_minutes": 30}).json()
+    at_95 = next(r for r in body["sensitivity"] if r["tolerance"] == 0.95)
+    assert body["params"] == {"tolerance": 0.95, "on_time_minutes": 30}
+    assert body["total"]["value"] == at_95["value"] == 0.5
+    default = client.get("/metrics/otif_rate/sensitivity").json()
+    assert default["total"]["value"] == 1.0

@@ -96,9 +96,9 @@ def get_sensitivity(
     on_time_minutes: int | None = None,
 ) -> dict:
     _known(name)
-    table = compute_sensitivity(
-        con, name, scope=scope, period=period, params=_params(None, on_time_minutes)
-    )
-    base = compute_metric(con, name, scope=scope, period=period).to_dict()
+    params = _params(None, on_time_minutes)
+    table = compute_sensitivity(con, name, scope=scope, period=period, params=params)
+    # the headline total uses the same window as the table, at the default tolerance
+    base = compute_metric(con, name, scope=scope, period=period, params=params).to_dict()
     base.pop("rows")
     return {**base, "sensitivity": [{"tolerance": t, **row.to_dict()} for t, row in table]}
