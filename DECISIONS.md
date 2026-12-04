@@ -4,14 +4,18 @@ One page. Updated at the end of every build step.
 
 ## What I built
 
-So far, the data pipeline only (no metrics yet).
+So far: the data pipeline and the metric layer (no API or UI yet).
 - `kestrel build` copies the client's SQLite file out of the pack, builds DuckDB into a new
-  file and atomically swaps it in. A failed build leaves the previous store serving.
-  Takes 1.1 s end to end on an M3.
-- Layers `raw → clean`: raw is the 13 tables as-is. Clean converts every line to cases
-  and eaches, removes test outlets and everything attached to them, flags closed and deleted
-  outlets, drops personal data, canonicalises cities, and turns returns into absolute quantities.
-- An ingest run log (one row per build or ingest run).
+  file (`raw → clean → marts`) and atomically swaps it in; a failed build leaves the previous
+  store serving. 1.3 s end to end on an M3.
+- Clean converts every order line to cases and eaches, removes test outlets and everything
+  attached to them, flags closed/deleted outlets, drops personal data, canonicalises cities.
+- Six governed metrics in `registry.yaml`, one SQL template each: fill rate (cases, headline;
+  eaches beside it), on-time, in-full, OTIF with an 80–95% tolerance sensitivity table, and
+  excursions per 100 chilled deliveries. One service applies period, scope, filters and one
+  breakdown; every number comes back with its definition, counts, `as_of` and build time.
+- Region scope is enforced server-side: asking outside it is refused, never answered with the
+  scoped region's numbers.
 
 ## What I deliberately did not build
 
@@ -19,13 +23,20 @@ So far, the data pipeline only (no metrics yet).
 
 ## What I assumed where the brief was unclear or contradicted itself
 
+- **Cases vs eaches.** Divya commits on cases, Rakesh's customers count eaches. Case fill is
+  the headline; each fill sits beside it, both from one order set (84.5% vs 84.2%).
+- **Order set.** Delivered and partial orders plus no-stock cancellations (as zero delivered);
+  open orders and other cancellations excluded. "Delivered orders" means DELIVERED + PARTIAL.
+- **In-full needs a tolerance.** No order in the data is ever filled 100%, whatever its status,
+  so strict in-full is ~1% and OTIF 0.7%. I show OTIF at 80/85/90/95% instead of one number.
+- **Periods end on 30 June 2026**, each on its metric's own date: OTIF by order date,
+  on-time and excursions by dispatch date (so 270 July dispatches fall outside on-time).
+- **Region = the order's (outlet's) region.** Every warehouse serves every region, so a
+  regional view may filter by any warehouse or route, but only ever sees its own orders.
 - **Arrival timestamps are not used for on-time.** They disagree with `delay_minutes` on
-  ~87% of deliveries, and some arrive before dispatch. `delay_minutes` is used instead.
-- **Personal data never leaves the raw layer.** Outlet contacts, GST number and driver name
-  are not needed for any metric.
-- **Ingest state lives outside the analytical store.** The run log (and later freight
-  invoices and cursor) is a small SQLite file. Rebuilding DuckDB replaces the whole file,
-  which would erase the run history.
+  ~87% of deliveries and some precede dispatch; `delay_minutes` is used instead.
+- **Ingest state lives outside the analytical store** (a small SQLite file), so rebuilding
+  DuckDB never erases the run log or, later, freight invoices.
 
 ## What I would do next with two more weeks
 
