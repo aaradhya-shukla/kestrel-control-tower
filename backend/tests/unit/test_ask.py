@@ -243,3 +243,23 @@ def test_rounds_are_capped(data):
     loop = [[("fill_rate_cases", {})]] * 6
     r, _ = ask("fill rate", loop)
     assert r.json()["status"] == "incomplete"
+
+
+def test_two_argument_errors_are_retried_then_answered(data):
+    bad = [("fill_rate_cases", {"period": "yesterday"})]
+    r, _ = ask(
+        "fill rate", [bad, bad, [("fill_rate_cases", {})], lambda res: f"{res[-1]['value']}."]
+    )
+    body = r.json()
+    assert body["status"] == "answered" and len(body["tool_calls"]) == 3
+
+
+def test_a_third_argument_error_ends_the_answer(data):
+    bad = [("fill_rate_cases", {"period": "yesterday"})]
+    r, fake = ask("fill rate", [bad, bad, bad, "Fill was 99.0%."])
+    body = r.json()
+    assert body["status"] == "failed"
+    assert body["answer"].startswith(
+        "I couldn't form a valid query for this question after 2 corrections"
+    )
+    assert "yesterday" in body["answer"] and len(fake.script) == 1

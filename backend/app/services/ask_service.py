@@ -18,6 +18,7 @@ from app.services.question_log import log_question
 PROMPT_VERSION = "system_v1"
 PROMPTS = Path(__file__).resolve().parents[1] / "llm" / "prompts"
 MAX_ROUNDS = 5
+MAX_ARG_RETRIES = 2  # correctable argument errors handed back to the model before giving up
 
 
 def system_prompt(view: Scope, as_of: str, version: str = PROMPT_VERSION) -> str:
@@ -55,6 +56,7 @@ def ask(
     messages: list[dict] = [{"role": "user", "content": question}]
     calls: list[dict] = []
     results: list[dict] = []
+    arg_errors = 0
 
     def reply(status: str, answer: str, **extra) -> dict:
         return {
@@ -101,8 +103,16 @@ def ask(
                 log_question(data_dir, question, scope=view.label, reason="unknown_region")
                 return reply("cannot_answer", f"I can't answer that: {e}")
             except InvalidRequest as e:
-                # a bad argument: tell the model so it can correct the call
+                # a bad argument: tell the model so it can correct the call, at most twice
                 record["error"] = str(e)
+                arg_errors += 1
+                if arg_errors > MAX_ARG_RETRIES:
+                    return reply(
+                        "failed",
+                        f"I couldn't form a valid query for this question after {MAX_ARG_RETRIES} "
+                        f"corrections (last problem: {e}). Try rephrasing it, or name the metric "
+                        "and period.",
+                    )
                 out = {"error": str(e)}
             if call.name == CANNOT_ANSWER and "error" not in out:
                 topic, closest = out.get("topic", "other"), out.get("closest")
