@@ -67,7 +67,11 @@ def test_build_swaps_atomically_and_leaves_no_temp_files(tmp_path):
     data = tmp_path / "data"
     build(str(pack), data)
     build(str(pack), data)
-    assert sorted(p.name for p in data.iterdir()) == ["kestrel.duckdb", "kestrel_ops.db"]
+    assert sorted(p.name for p in data.iterdir()) == [
+        "ingest.sqlite",
+        "kestrel.duckdb",
+        "kestrel_ops.db",
+    ]
 
 
 def test_failed_build_keeps_previous_live_file(tmp_path, monkeypatch):
@@ -84,4 +88,8 @@ def test_failed_build_keeps_previous_live_file(tmp_path, monkeypatch):
         build(str(pack), data)
 
     assert first.path.read_bytes() == live_before
-    assert sorted(p.name for p in data.iterdir()) == ["kestrel.duckdb", "kestrel_ops.db"]
+    assert sorted(p.name for p in data.iterdir()) == [
+        "ingest.sqlite",
+        "kestrel.duckdb",
+        "kestrel_ops.db",
+    ]

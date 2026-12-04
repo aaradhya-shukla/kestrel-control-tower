@@ -12,6 +12,8 @@ from pathlib import Path
 
 import duckdb
 
+from pipeline.ingest.run_log import record_run
+
 SOURCE_NAME = "kestrel_ops.db"
 LIVE_NAME = "kestrel.duckdb"
 SQL_DIR = Path(__file__).parent / "sql"
@@ -93,5 +95,10 @@ def build_duckdb(sqlite_path: Path, live_path: Path) -> BuildResult:
 
 
 def build(pack_path: str | None, data_dir: Path) -> BuildResult:
-    sqlite_copy = copy_source(source_db_path(pack_path), data_dir)
-    return build_duckdb(sqlite_copy, data_dir / LIVE_NAME)
+    """Full build. Config errors are raised before anything is logged or written."""
+    source = source_db_path(pack_path)
+    started = time.perf_counter()
+    with record_run(data_dir, "ops_db") as run:
+        result = build_duckdb(copy_source(source, data_dir), data_dir / LIVE_NAME)
+        run.rows = result.raw_rows
+    return BuildResult(result.path, time.perf_counter() - started, result.raw_rows)
