@@ -4,8 +4,8 @@ One governed definition per supply-chain metric (fill rate, OTIF, excursions, fr
 shown on one front page and reachable through plain-English questions, with data-quality
 problems surfaced rather than hidden. Read [`DECISIONS.md`](DECISIONS.md) first.
 
-> **Status:** the API, metrics and data-quality findings run end to end. The front page and
-> ask screen are next; until then `http://localhost:8000` shows a placeholder and `/docs` the API.
+> **Status:** the front page, API, metrics and data-quality findings run end to end. The ask
+> screen (plain-English questions) and the freight ingest are next.
 
 ## Cold start (one command)
 
@@ -19,13 +19,28 @@ cp .env.example .env
 docker compose up
 ```
 
-Then open <http://localhost:8000/health>, or try
-<http://localhost:8000/metrics/fill_rate_cases?period=Q1%20FY27&breakdown=region>.
+Then open <http://localhost:8000> for the front page (`?region=West` opens the West view),
+<http://localhost:8000/health> for status, or <http://localhost:8000/docs> for the API.
 
-Measured from a fresh clone on an M3 laptop: about **14 s** to a healthy `/health` with no
-Docker layer cache, 8 s when layers are cached (base images already pulled; see
-`docs/time-log.md`). The app copies the database and builds its store (about 2 s) before it
-starts serving.
+Measured from a fresh clone on an M3 laptop: about **24 s** to a healthy app with no Docker
+layer cache (13 s to build both images, front page included), 9 s when layers are cached
+(base images already pulled; see `docs/time-log.md`). The app copies the database and builds
+its store (about 5 s) before it starts serving.
+
+## The front page
+
+One screen, for the selected view (all regions, or one region sent to the server as its scope):
+- the latest complete quarter against the same quarter a year earlier (Q1 FY27 vs Q1 FY26), in
+  case fill with the change in points;
+- case fill with eaches beside it, on-time, OTIF with its 80/85/90/95% tolerance table, and
+  excursions per 100 chilled deliveries, marked indicative with its caveat;
+- weekly case fill over the last 13 complete weeks;
+- worst-first warehouses, routes and outlets (last month by default), each with order counts,
+  cases short and a note on small samples;
+- the freight tile (why it is not loaded yet) and the national data-quality panel.
+
+Hover a tile's title for its governed definition; each tile shows its data date and when the
+store was built. An error from the API (for example out of scope) shows as its message.
 
 **Ports.** The app is published on host port 8000 and the partner API on 8088. If either is
 taken, set `APP_PORT` / `PARTNER_API_PORT` in `.env` (e.g. `APP_PORT=8010`) and use that port in
@@ -88,6 +103,10 @@ both Docker images. The real-data checks (`backend/tests/realdata/`, the expecte
 the brief) need the pack, so they run locally: `make build`, then `make test`. Without a built
 store they are skipped, not failed.
 
+For the front page without Docker, build it once with `make frontend` (Node 20+); `make dev`
+then serves it on :8000. For live editing, run `npm run dev` in `frontend/` alongside `make dev`
+(Vite on :5173 proxies the API).
+
 The build writes to `DATA_DIR` (default `./data`, gitignored): a copy of the SQLite file,
 the analytical store as `store_<timestamp>.duckdb` with `current_store` naming the live one,
 and `ingest.sqlite` (run log). Rebuilding while the API runs (`kestrel build`) is picked up
@@ -102,5 +121,5 @@ by the next request; superseded stores are removed after 10 minutes. The build n
 | `backend/app/` | FastAPI routes, scope enforcement, metric and data-quality services |
 | `backend/tests/` | `unit/`, `golden/` (hand-computed fixtures), `realdata/` |
 | `docker/`, `docker-compose.yml` | partner API and app images, one-command start |
-| `frontend/` | React + Vite front page and ask screen *(next)* |
+| `frontend/` | React + Vite + Mantine + Recharts front page (ask screen next) |
 | `docs/` | data findings, time log |

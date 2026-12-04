@@ -4,8 +4,11 @@ One page. Updated at the end of every build step.
 
 ## What I built
 
-So far: the pipeline, the metric layer and the API, started by one `docker compose up`
-(about 14 s from a fresh clone). No front page or ask screen yet.
+So far: the pipeline, the metric layer, the API and the front page, started by one
+`docker compose up` (about 24 s from a fresh clone). No ask screen or freight yet.
+- Front page (Mantine, Recharts, no custom design): quarter vs a year earlier, fill in cases
+  and eaches, on-time, OTIF with its tolerance table, excursions (indicative), 13 weeks of
+  case fill, worst-first warehouses/routes/outlets with order counts, data-quality panel.
 - `kestrel build` copies the client's SQLite file out of the pack and builds DuckDB
   (`raw → clean → marts`) into a new **versioned** file, then atomically repoints a small
   pointer file at it; a failed build leaves the previous store serving. 3.8 s on an M3, offline:
@@ -55,7 +58,7 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
 - **Chilled delivery = a chilled line was actually delivered** (delivered quantity above zero).
   A truck only carries what was delivered; excursions are 3.12 per 100 on that basis. The
   excursion flag itself is weak (flat ~3% on every load type, 16k warm trips unflagged), so
-  the tile is marked indicative (API returns the caveat, F-16/F-17) for the front page.
+  the front-page tile is marked indicative, with the caveat (F-16/F-17) under the number.
 - **Arrival timestamps are not used for on-time.** They disagree with `delay_minutes` on
   ~87% of deliveries and some precede dispatch; `delay_minutes` is used instead.
 - **Ingest state lives outside the analytical store** (a small SQLite file), so rebuilding
