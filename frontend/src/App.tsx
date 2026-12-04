@@ -10,6 +10,8 @@ import {
   OtifTile,
   QuarterTile,
 } from "./components/MetricTiles";
+import { WeeklyChart } from "./components/WeeklyChart";
+import { WorstLists } from "./components/WorstLists";
 import { useApi } from "./useApi";
 
 const PERIODS = [
@@ -20,7 +22,17 @@ const PERIODS = [
 ];
 
 export function App() {
-  const [region, setRegion] = useState<string | null>(null);
+  // The view lives in the URL (?region=West) so it can be shared and bookmarked.
+  const [region, setRegionState] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get("region"),
+  );
+  const setRegion = (r: string | null) => {
+    const q = new URLSearchParams(window.location.search);
+    if (r) q.set("region", r);
+    else q.delete("region");
+    window.history.replaceState(null, "", q.toString() ? `?${q}` : window.location.pathname);
+    setRegionState(r);
+  };
   const [period, setPeriod] = useState("last_month");
   const [tick, setTick] = useState(0);
 
@@ -60,6 +72,8 @@ export function App() {
           <OtifTile {...view} />
           <ExcursionsTile {...view} />
         </SimpleGrid>
+        <WeeklyChart region={region} refresh={refresh} />
+        <WorstLists {...view} />
       </Stack>
     </Container>
   );

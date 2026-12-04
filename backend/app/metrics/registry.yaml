@@ -124,6 +124,7 @@ analyses:
       n: {type: int, default: 5, min: 1, max: 50}
       min_orders: {type: int, default: 5, min: 1, max: 1000}
     note: >-
-      Outlets with few orders swing a lot from sample size alone, so a low rank does not by itself
-      separate an outlet from the rest. Read each rate with its order count.
+      Anything with few orders swings a lot from sample size alone, so a low rank does not by
+      itself separate an outlet, route or warehouse from the rest. Read each rate with its order
+      count.
     owner: Head of Supply Chain Operations
