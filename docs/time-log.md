@@ -12,6 +12,7 @@ are recorded here too.
 | 2026-12-04 | 1e — panel IDs, store swap safety, CI image build | 1.0 (estimate) | Verified F-01–F-40 on clean data; versioned stores with pointer (stale-handle bug reproduced first); Docker build job in CI. |
 | 2026-12-04 | 1f — milestone review fixes | 1.5 (estimate) | Sensitivity window bug, personal data never loaded, offline build, derived as-of, ports, national data-quality, real-data pins, docs. |
 | 2026-12-04 | 2 — front page | 2.5 (estimate) | lowest_fill_outlets + tests, weeks:N period, Vite/React/Mantine/Recharts page, Docker frontend stage, CI typecheck/build, cold start. |
+| 2026-12-04 | 2a + 3a — shared ranking rule, explain_change | 1.5 (estimate) | min 5 orders for every worst-first list with N-of-M, view average and thin-period messages; explain_change with noise floor, additive decomposition and explicit concentration. |
 
 ## Measurements
 
