@@ -40,7 +40,8 @@ with data-quality problems surfaced honestly rather than hidden.
 4. **Freight:** resilient ingest from the partner API + one freight-per-case tile.
 
 **Add back only if asked, in this order:** price scraper (design in `docs/price-design.md`)
-→ view-as tokens → near-expiry and returns KPIs.
+→ view-as tokens. (Near-expiry and returns KPIs are blocked until F-21, F-38 and F-40 are
+fixed in the source data; they stay in the data-quality panel.)
 
 **Not built, on purpose (D-29):** free text-to-SQL, live API calls on page load, price history
 scraping, weather/holiday enrichment, SSO, cloud deploy, forecasting/alerts, evals in CI,
