@@ -1,10 +1,10 @@
-# Stage 1: frontend. Placeholder page until the React front page lands (step 2).
+# Stage 1: frontend. Vite build of the front page; only dist/ is copied into the final image.
 FROM node:20-slim AS frontend
 WORKDIR /frontend
-RUN mkdir -p dist && printf '%s\n' \
-    '<!doctype html><meta charset="utf-8"><title>Kestrel Control Tower</title>' \
-    '<p>Kestrel Control Tower API is running. Front page coming next. See <a href="/docs">/docs</a> and <a href="/health">/health</a>.</p>' \
-    > dist/index.html
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
 
 # Stage 2: backend (FastAPI serves the API and the built frontend).
 FROM python:3.12-slim
