@@ -65,11 +65,13 @@ Without it the app still opens; `/health` (and later the freight tile) says
 | `GET /metrics/{name}/sensitivity` | OTIF at 80/85/90/95% tolerance |
 | `GET /data-quality` | Data-quality findings, counted from the data on each request |
 
-`region` on any route sets the view's scope (e.g. `?region=South`). Asking for another
+`region` on the metric routes sets the view's scope (e.g. `?region=South`). Asking for another
 region or one of its outlets inside that view returns `403 out of scope: this view is limited
-to South`, never South's numbers. Every response carries `as_of`: the latest order date in the
-data (2026-06-30 for the pack), derived at build time; `KESTREL_AS_OF` / `KESTREL_DATA_START`
-in `.env` override it.
+to South`, never South's numbers. This is a view filter checked by the server (the ask screen's
+LLM cannot change it), not access control. `/data-quality` is national and refuses a `region`.
+
+Every response carries `as_of`: the latest order date in the data (2026-06-30 for the pack),
+derived at build time; `KESTREL_AS_OF` / `KESTREL_DATA_START` in `.env` override it.
 
 ## Without Docker
 

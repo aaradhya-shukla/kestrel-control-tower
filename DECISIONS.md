@@ -22,8 +22,10 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
   eaches beside it), on-time, in-full, OTIF with an 80–95% tolerance sensitivity table, and
   excursions per 100 chilled deliveries. One service applies period, scope, filters and one
   breakdown; every number comes back with its definition, counts, `as_of` and build time.
-- Region scope is enforced server-side: asking outside it is refused, never answered with the
-  scoped region's numbers.
+- Region scope is a **server-checked view filter**: the server resolves it and injects it into
+  every query, and the LLM cannot change it. Asking outside it is refused, never answered with
+  another region's numbers. It is **not access control**: any caller may ask for any region
+  (identity is the view-as add-back). The data-quality panel is national.
 - `/data-quality` counts 21 findings from the data on every request, the 11 major ones
   first; `/health` reports build time, data-through dates, ingest runs and why freight is
   not loaded.

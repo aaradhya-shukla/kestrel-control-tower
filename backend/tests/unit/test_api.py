@@ -165,3 +165,10 @@ def test_sensitivity_uses_the_requested_on_time_window(tmp_path, monkeypatch):
     assert body["total"]["value"] == at_95["value"] == 0.5
     default = client.get("/metrics/otif_rate/sensitivity").json()
     assert default["total"]["value"] == 1.0
+
+
+def test_data_quality_is_national_and_refuses_a_region(client):
+    assert client.get("/data-quality").json()["scope"] == "national"
+    r = client.get("/data-quality", params={"region": "South"})
+    assert r.status_code == 400
+    assert r.json()["message"] == "/data-quality is national and does not take a region scope"
