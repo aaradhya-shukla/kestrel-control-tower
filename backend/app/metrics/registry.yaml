@@ -110,21 +110,51 @@ metrics:
         8 °C unflagged) and fires at about 3% on every load type, chilled or not.
       findings: [F-16, F-17]
 
-# Governed analyses (D-23): fixed questions with their own SQL, same scope and period rules.
+# One ranking rule for every worst-first list (D-07): only entities with at least min_orders
+# orders in the period are ranked; fewer than min_qualifying qualifying entities is called out.
+ranking:
+  min_orders: 5
+  min_qualifying: 5
+  note: >-
+    Anything with few orders swings a lot from sample size alone, so a low rank does not by
+    itself separate an outlet, route or warehouse from the rest. Read each rate with its order
+    count and against the view's average.
+
+# Governed analyses (D-23): fixed questions, same scope and period rules as the metrics.
+# A ranking ranks `metric` by `by`; `sql` overrides how the per-entity rows are computed.
 analyses:
   lowest_fill_outlets:
     label: Lowest case fill outlets
+    entity: outlets
+    metric: fill_rate_cases
+    by: outlet
+    sql: lowest_fill_outlets.sql
     description: >-
-      The outlets with the lowest case fill rate in a period, worst first, among outlets with at
-      least min_orders orders (default 5). Closed and deleted outlets are excluded here; test
-      outlets are excluded everywhere. Each outlet shows its order count and cases short beside
-      its rate. Same order set as the case fill rate; dated by order date.
-    date_basis: order_date
-    params:
-      n: {type: int, default: 5, min: 1, max: 50}
-      min_orders: {type: int, default: 5, min: 1, max: 1000}
-    note: >-
-      Anything with few orders swings a lot from sample size alone, so a low rank does not by
-      itself separate an outlet, route or warehouse from the rest. Read each rate with its order
-      count.
+      The outlets with the lowest case fill rate in a period, worst first, ranked only among
+      outlets with at least 5 orders in the period. Closed and deleted outlets are excluded
+      here; test outlets are excluded everywhere. Each outlet shows its order count and cases
+      short beside its rate, with the view's average for comparison. Same order set as the case
+      fill rate; dated by order date.
+    owner: Head of Supply Chain Operations
+
+  lowest_fill_warehouses:
+    label: Warehouses by case fill
+    entity: warehouses
+    metric: fill_rate_cases
+    by: warehouse
+    description: >-
+      Warehouses by case fill rate in a period, worst first, ranked only among warehouses with at
+      least 5 orders in the period, each with its order count and cases short, and the view's
+      average for comparison. Same definition as the case fill rate.
+    owner: Head of Supply Chain Operations
+
+  lowest_fill_routes:
+    label: Routes by case fill
+    entity: routes
+    metric: fill_rate_cases
+    by: route
+    description: >-
+      Routes by case fill rate in a period, worst first, ranked only among routes with at least 5
+      orders in the period, each with its order count and cases short, and the view's average for
+      comparison. Same definition as the case fill rate.
     owner: Head of Supply Chain Operations

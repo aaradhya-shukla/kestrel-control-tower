@@ -1,7 +1,7 @@
--- lowest_fill_outlets (D-07, Q1): outlets ranked by case fill, lowest first, among outlets with
--- at least $min_orders orders in the period. Closed and deleted outlets are excluded for this
--- analysis (they stay in every metric total). Same order set as fill_rate_cases (D-03).
--- Returns every outlet with its eligibility; the service ranks and counts exclusions.
+-- lowest_fill_outlets (D-07, Q1): case fill per outlet over the period, same order set as
+-- fill_rate_cases (D-03). Closed and deleted outlets are flagged so the ranking can exclude
+-- them (they stay in every metric total). The shared ranking rule (min orders, worst first)
+-- is applied by the service, identically for outlets, warehouses and routes.
 WITH per_outlet AS (
     SELECT
         outlet_id,
@@ -14,22 +14,15 @@ WITH per_outlet AS (
     GROUP BY outlet_id
 )
 SELECT
-    o.outlet_id,
+    o.outlet_id AS key,
     t.outlet_code,
     t.outlet_name,
     t.city,
     r.region_name AS region,
     o.orders,
-    o.ordered_cases,
-    o.delivered_cases,
     o.ordered_cases - o.delivered_cases AS cases_short,
-    o.delivered_cases / nullif(o.ordered_cases, 0) AS fill,
-    CASE
-        WHEN t.is_closed OR t.is_deleted THEN 'closed_or_deleted'
-        WHEN o.orders < $min_orders THEN 'below_min_orders'
-        ELSE 'eligible'
-    END AS status
+    o.delivered_cases / nullif(o.ordered_cases, 0) AS value,
+    t.is_closed OR t.is_deleted AS closed_or_deleted
 FROM per_outlet o
 JOIN clean.outlets t USING (outlet_id)
 LEFT JOIN clean.regions r ON r.region_id = t.region_id
-ORDER BY fill ASC NULLS LAST, cases_short DESC, t.outlet_code

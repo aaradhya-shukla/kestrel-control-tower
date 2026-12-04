@@ -14,7 +14,7 @@ import pytest
 
 from app.auth.scope import resolve_scope
 from app.core.errors import InvalidRequest
-from app.services.analysis_service import lowest_fill_outlets
+from app.services.analysis_service import run_ranking
 
 OUTLETS = {  # outlet_id: (code, region, status, is_deleted, n_orders, delivered per 10)
     1: ("OUT00001", 1, "ACTIVE", 0, 5, 6),
@@ -72,6 +72,10 @@ def rows():
     }  # fmt: skip
 
 
+def lowest_fill_outlets(con, **kwargs):
+    return run_ranking(con, "lowest_fill_outlets", **kwargs)
+
+
 @pytest.fixture
 def con(built):
     return built(rows())
@@ -86,10 +90,13 @@ def test_ranking_excludes_closed_deleted_and_small_outlets(con):
         (2, "OUT00001", 5, "60.0%", 20),
         (3, "OUT00006", 6, "80.0%", 12),
     ]  # fmt: skip
-    assert r["eligible_outlets"] == 3
-    assert r["excluded_outlets"] == {"closed_or_deleted": 2, "below_min_orders": 1}
+    assert (r["qualifying"], r["considered"]) == (3, 4)  # O5 has too few orders
+    assert r["excluded"] == {"closed_or_deleted": 2}
+    assert r["ranked_among"] == "Ranked among 3 of 4 outlets with 5+ orders in this period"
     assert r["period"]["label"] == "June 2026"
     assert "sample size" in r["note"]
+    assert r["message"].startswith("Only 3 outlets have 5+ orders in this period")
+    assert r["view_average"]["label"] == "West average"
 
 
 def test_national_view_includes_other_regions(con):

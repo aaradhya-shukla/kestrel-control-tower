@@ -147,37 +147,60 @@ def _params(spec: dict) -> dict[str, Param]:
 
 
 @dataclass(frozen=True)
+class RankingRule:
+    """The one rule every worst-first ranking follows (D-07)."""
+
+    min_orders: int
+    min_qualifying: int
+    note: str
+
+
+# Every ranking takes these; min_orders defaults to the shared rule.
+RANKING_PARAMS = {"n": Param(int, 5, 1, 50)}
+
+
+@dataclass(frozen=True)
 class Analysis:
-    """A governed analysis: a fixed question with its own template (D-23)."""
+    """A governed ranking: `metric` ranked by `by`, worst first, under the shared rule (D-23).
+    `sql`, when set, computes the per-entity rows itself (e.g. to exclude closed outlets)."""
 
     name: str
     label: str
+    entity: str
+    metric: str
+    by: str
     description: str
-    date_basis: str
-    params: dict[str, Param]
-    note: str
     owner: str
-    sql: str
+    params: dict[str, Param]
+    sql: str | None = None
 
 
-def _analysis(name: str, spec: dict) -> Analysis:
-    sql_path = METRICS_DIR / "sql" / f"{name}.sql"
-    if not sql_path.is_file():
-        raise ValueError(f"registry: analysis {name} has no template at {sql_path}")
-    params = _params(spec)
-    sql = sql_path.read_text().strip().rstrip(";")
-    # every analysis must apply the period and the server-injected scope
-    for p in ("start", "end", "scope_region_id"):
-        if f"${p}" not in sql:
-            raise ValueError(f"registry: analysis {name} template never uses ${p}")
+def _analysis(name: str, spec: dict, rule: RankingRule, metrics: dict[str, Metric]) -> Analysis:
+    metric = metrics.get(spec["metric"])
+    if metric is None:
+        raise ValueError(f"registry: analysis {name} ranks unknown metric {spec['metric']!r}")
+    if spec["by"] not in metric.breakdowns:
+        raise ValueError(f"registry: analysis {name}: {metric.name} has no {spec['by']} breakdown")
+    sql = None
+    if spec.get("sql"):
+        sql_path = METRICS_DIR / "sql" / spec["sql"]
+        if not sql_path.is_file():
+            raise ValueError(f"registry: analysis {name} has no template at {sql_path}")
+        sql = sql_path.read_text().strip().rstrip(";")
+        # a custom template must apply the period and the server-injected scope
+        for p in ("start", "end", "scope_region_id"):
+            if f"${p}" not in sql:
+                raise ValueError(f"registry: analysis {name} template never uses ${p}")
+    params = {**RANKING_PARAMS, "min_orders": Param(int, rule.min_orders, 1, 1000)}
     return Analysis(
         name=name,
         label=spec["label"],
+        entity=spec["entity"],
+        metric=metric.name,
+        by=spec["by"],
         description=" ".join(spec["description"].split()),
-        date_basis=spec["date_basis"],
-        params=params,
-        note=" ".join(spec["note"].split()),
         owner=spec["owner"],
+        params=params,
         sql=sql,
     )
 
@@ -192,5 +215,15 @@ def load_registry() -> dict[str, Metric]:
 
 
 @cache
+def load_ranking_rule() -> RankingRule:
+    r = _load()["ranking"]
+    return RankingRule(r["min_orders"], r["min_qualifying"], " ".join(r["note"].split()))
+
+
+@cache
 def load_analyses() -> dict[str, Analysis]:
-    return {name: _analysis(name, a) for name, a in (_load().get("analyses") or {}).items()}
+    rule, metrics = load_ranking_rule(), load_registry()
+    return {
+        name: _analysis(name, a, rule, metrics)
+        for name, a in (_load().get("analyses") or {}).items()
+    }

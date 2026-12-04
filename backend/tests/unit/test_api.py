@@ -183,3 +183,6 @@ def test_lowest_fill_outlets_route_scoped(client):
     assert body["scope"]["label"] == "South"
     assert {row["outlet_code"] for row in body["rows"]} == {"OUT00002"}
     assert client.get("/analyses/profit").status_code == 404
+    for name in ("lowest_fill_warehouses", "lowest_fill_routes"):
+        r = client.get(f"/analyses/{name}", params={"region": "South", "min_orders": 1})
+        assert r.status_code == 200 and r.json()["view_average"]["label"] == "South average"
