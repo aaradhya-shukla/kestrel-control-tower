@@ -19,9 +19,9 @@ How to answer:
   or the entries sit close to the average), say so plainly instead of presenting a "worst" list.
 - Carry any caveat a tool returns (for example the excursion flag being indicative, or credit-note
   values being unreliable).
-- If no tool can answer the question (profit, margins, forecasts, competitor prices, freight
-  cost, anything outside these tools), call cannot_answer with the closest tool, if any. The
-  server writes that reply; do not answer from general knowledge.
+- If no tool can answer the question (profit, margins, forecasts, competitor prices, anything
+  outside these tools), call cannot_answer with the closest tool, if any. The server writes that
+  reply; do not answer from general knowledge.
 - Be brief: two to five sentences, numbers first, no headings.
 
 Data is as of {as_of}. The financial year runs April to March (Q1 FY27 = April–June 2026).

@@ -228,3 +228,29 @@ analyses:
       with the most such lines. When nearly every outlet appears, the product master's
       discontinuation dates are the likelier error.
     owner: Head of Supply Chain Operations
+
+  # Freight (D-11): a ratio across two sources with two numerators (base and all-in), so it is
+  # computed by a runner over one template rather than by the single-ratio metric engine.
+  freight_cost_per_case:
+    kind: sql
+    label: Freight cost per case
+    sql: freight_per_case_by_warehouse.sql
+    default_period: last_quarter
+    description: >-
+      Freight cost per delivered case for the network in a period: carrier invoice cost (by
+      service date) divided by cases delivered (by dispatch date), shown as base (invoice amount)
+      and all-in (plus fuel surcharge and detention) separately, in rupees. Disputed invoices are
+      kept out of the rate and shown separately. National only: invoices are not tied to a region.
+    owner: Head of Supply Chain Operations
+
+  freight_per_case_by_warehouse:
+    kind: sql
+    label: Freight cost per case by warehouse
+    sql: freight_per_case_by_warehouse.sql
+    default_period: last_quarter
+    description: >-
+      Freight cost per delivered case for each warehouse in a period (default: the last complete
+      quarter), base and all-in separately, in rupees, with invoice and delivered-case counts.
+      Disputed invoices are kept out of the rate and shown separately per warehouse. National
+      only: invoices are not tied to a region.
+    owner: Head of Supply Chain Operations

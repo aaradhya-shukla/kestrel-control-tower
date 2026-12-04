@@ -116,11 +116,6 @@ def test_sample_questions_route_to_the_governed_tool(data, question, tool, args,
             "competitor_price",
             "Competitor price comparison is not built yet: it is the first add-back",
         ),
-        (
-            "Freight cost per delivered case, by warehouse, for the last quarter.",
-            "freight",
-            "Freight cost per case is not available yet",
-        ),
     ],
 )
 def test_price_and_freight_get_an_honest_not_yet(data, question, topic, expected):
@@ -264,3 +259,20 @@ def test_a_third_argument_error_ends_the_answer(data):
         "I couldn't form a valid query for this question after 2 corrections"
     )
     assert "yesterday" in body["answer"] and len(fake.script) == 1
+
+
+def test_q7_freight_routes_to_the_warehouse_analysis(data):
+    r, _ = ask(
+        "Freight cost per delivered case, by warehouse, for the last quarter.",
+        [[("freight_per_case_by_warehouse", {"period": "last_quarter"})],
+         lambda res: res[0]["message"]],  # nothing ingested in this fixture
+    )  # fmt: skip
+    body = r.json()
+    assert body["status"] == "answered"
+    assert body["answer"].startswith("Freight invoices have not been loaded yet")
+
+
+def test_freight_in_a_region_view_is_refused_with_the_reason(data):
+    r, _ = ask("freight per case", [[("freight_cost_per_case", {})], "unused"], region="West")
+    body = r.json()
+    assert body["tool_calls"][0]["error"].startswith("Freight cost per case is national only")

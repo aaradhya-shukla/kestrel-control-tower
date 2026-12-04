@@ -309,7 +309,82 @@ def discontinued_after_date(con, analysis, scope, p, bound) -> dict:
     }
 
 
+FREIGHT_NATIONAL = (
+    "Freight cost per case is national only: carrier invoices name a warehouse and route but not "
+    "the outlet's region, and every warehouse serves every region."
+)
+FREIGHT_NOT_LOADED = (
+    "Freight invoices have not been loaded yet (they come from the partner billing API via "
+    "`kestrel ingest freight`, which needs PARTNER_API_KEY)."
+)
+
+
+def _rupees(x: float | None) -> str:
+    return "n/a" if x is None else f"₹{x:,.2f}"
+
+
+def _per_case(amount: float, cases: float) -> float | None:
+    return amount / cases if cases else None
+
+
+def _freight_rows(con, analysis, scope, p) -> list[dict] | None:
+    if scope.region_id is not None:
+        raise InvalidRequest(FREIGHT_NATIONAL)
+    (held,) = con.execute("SELECT count(*) FROM clean.freight_invoices").fetchone()
+    if not held:
+        return None
+    return _fetch(con, analysis.sql, {"start": p.start, "end": p.end, "scope_region_id": None})
+
+
+def _freight_figures(r: dict) -> dict:
+    cases = r["delivered_cases"]
+    base, all_in = _per_case(r["base_inr"], cases), _per_case(r["all_in_inr"], cases)
+    disputed = _per_case(r["disputed_all_in_inr"], cases)
+    return {
+        "invoices": r["invoices"],
+        "delivered_cases": cases,
+        "base_per_case": base,
+        "base_per_case_formatted": _rupees(base),
+        "all_in_per_case": all_in,
+        "all_in_per_case_formatted": _rupees(all_in),
+        "base_inr": r["base_inr"],
+        "all_in_inr": r["all_in_inr"],
+        "disputed_invoices": r["disputed_invoices"],
+        "disputed_all_in_inr": r["disputed_all_in_inr"],
+        "disputed_all_in_formatted": _lakh(r["disputed_all_in_inr"]),
+        "disputed_all_in_per_case_formatted": _rupees(disputed),
+    }
+
+
+def freight_per_case_by_warehouse(con, analysis, scope, p, bound) -> dict:
+    rows = _freight_rows(con, analysis, scope, p)
+    if rows is None:
+        return {"loaded": False, "message": FREIGHT_NOT_LOADED, "rows": []}
+    return {
+        "loaded": True,
+        "rows": [{"warehouse": f"{r['warehouse_code']} {r['warehouse_name']}",
+                  "warehouse_code": r["warehouse_code"], **_freight_figures(r)} for r in rows],
+        "note": "Disputed invoices are excluded from the per-case rates and shown separately.",
+    }  # fmt: skip
+
+
+def freight_cost_per_case(con, analysis, scope, p, bound) -> dict:
+    rows = _freight_rows(con, analysis, scope, p)
+    if rows is None:
+        return {"loaded": False, "message": FREIGHT_NOT_LOADED}
+    keys = ("invoices", "rated_invoices", "base_inr", "all_in_inr", "disputed_invoices",
+            "disputed_base_inr", "disputed_all_in_inr", "delivered_cases")  # fmt: skip
+    total = {k: sum(r[k] for r in rows) for k in keys}
+    return {
+        "loaded": True,
+        **_freight_figures(total),
+        "note": "Disputed invoices are excluded from the per-case rates and shown separately.",
+    }
+
+
 SQL_RUNNERS = {
+    "freight_cost_per_case": freight_cost_per_case,
+    "freight_per_case_by_warehouse": freight_per_case_by_warehouse,
     "returns_by_category_reason": returns_by_category_reason,
     "routes_late": routes_late,
     "discontinued_after_date": discontinued_after_date,

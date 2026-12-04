@@ -36,10 +36,6 @@ NOT_BUILT = {
         "Competitor price comparison is not built yet: it is the first add-back (scraping the "
         "price tracker), designed but not implemented."
     ),
-    "freight": (
-        "Freight cost per case is not available yet: it arrives with the freight ingest from "
-        "the carrier billing API."
-    ),
     "other": "I can't answer that yet: it is not one of the governed metrics or analyses.",
 }
 
@@ -284,8 +280,8 @@ def build_tools(con: duckdb.DuckDBPyConnection) -> dict[str, Tool]:
 
     tools[CANNOT_ANSWER] = Tool(
         CANNOT_ANSWER,
-        "Use when no other tool answers the question (e.g. profit, forecasts, competitor prices, "
-        "freight cost). Name the topic and the closest governed metric or analysis, if any. The "
+        "Use when no other tool answers the question (e.g. profit, forecasts, competitor "
+        "prices). Name the topic and the closest governed metric or analysis, if any. The "
         "server writes the reply and logs the question.",
         _schema(
             {

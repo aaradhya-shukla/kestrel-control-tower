@@ -56,7 +56,10 @@ CASES = [
         "id": "q7_freight_per_case",
         "question": "Freight cost per delivered case, by warehouse, for the last quarter.",
         "view": None,
-        "expect": {"tools": ["cannot_answer"], "status": ["cannot_answer"]},
+        "expect": {
+            "tools": ["freight_per_case_by_warehouse", "freight_cost_per_case"],
+            "status": ["answered"],
+        },
     },
     {
         "id": "q8_discontinued_after_date",
