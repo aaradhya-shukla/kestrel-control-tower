@@ -102,3 +102,31 @@ def test_last_n_complete_weeks():
     assert p.label == "Last 13 weeks (30 Mar 2026 – 28 Jun 2026)"
     with pytest.raises(PeriodError):
         resolve_period("weeks:0", DATES)
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected", "label"),
+    [
+        ("last_week", (date(2026, 6, 15), date(2026, 6, 21)), "Week of 15 Jun 2026"),
+        ("last_month", (date(2026, 5, 1), date(2026, 5, 31)), "May 2026"),
+        ("Q1 FY27", (date(2026, 1, 1), date(2026, 3, 31)), "Q4 FY26"),
+        ("month:2026-04", (date(2026, 3, 1), date(2026, 3, 31)), "March 2026"),
+        (
+            "2026-06-01..2026-06-10",
+            (date(2026, 5, 22), date(2026, 5, 31)),
+            "22 May 2026 – 31 May 2026",
+        ),
+    ],
+)
+def test_previous_period(spec, expected, label):
+    from app.core.periods import previous_period
+
+    prev = previous_period(resolve_period(spec, DATES), DATES)
+    assert (prev.start, prev.end, prev.label) == (*expected, label)
+
+
+def test_no_previous_period_before_the_data():
+    from app.core.periods import previous_period
+
+    with pytest.raises(PeriodError, match="no period before"):
+        previous_period(resolve_period("all_time", DATES), DATES)

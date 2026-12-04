@@ -167,3 +167,28 @@ def resolve_period(spec: str, dates: DataDates) -> Period:
     if p.start < start:
         p = Period(p.label, start, p.end)
     return p
+
+
+def previous_period(p: Period, dates: DataDates) -> Period:
+    """The period just before `p`, of the same kind: the week before a Monday–Sunday week, the
+    month before a calendar month, the FY quarter before an FY quarter, otherwise the same
+    number of days immediately before. Clipped to the data start."""
+    days = (p.end - p.start).days + 1
+    q, fy = fy_quarter(p.start)
+    if p.start.weekday() == 0 and days == 7:
+        prev = _week(p.start - timedelta(days=7))
+    elif (p.start, p.end) == _fy_quarter_bounds(q, fy):
+        pq, pfy = (q - 1, fy) if q > 1 else (4, fy - 1)
+        prev = Period(f"Q{pq} FY{pfy:02d}", *_fy_quarter_bounds(pq, pfy))
+    elif p.start.day == 1 and p.end == _month_end(p.start.year, p.start.month):
+        end = p.start - timedelta(days=1)
+        prev = Period(f"{end:%B %Y}", end.replace(day=1), end)
+    else:
+        end = p.start - timedelta(days=1)
+        start = end - timedelta(days=days - 1)
+        prev = Period(f"{_d(start)} – {_d(end)}", start, end)
+    if prev.end < dates.data_start:
+        raise PeriodError(f"there is no period before {p.label} in the data")
+    if prev.start < dates.data_start:
+        prev = Period(f"{prev.label} (from {_d(dates.data_start)})", dates.data_start, prev.end)
+    return prev
