@@ -4,8 +4,9 @@ import { ApiError, getJson, type Params } from "./api";
 
 export type ApiState<T> = { data?: T; error?: ApiError; loading: boolean };
 
-/** Fetch a route; refetches when the path or params change. `path: null` skips the call. */
-export function useApi<T>(path: string | null, params: Params = {}): ApiState<T> {
+/** Fetch a route; refetches when the path, params or `refresh` change (refresh is not sent:
+ *  pass the store's build time so a rebuild refetches every tile). `path: null` skips. */
+export function useApi<T>(path: string | null, params: Params = {}, refresh?: unknown): ApiState<T> {
   const [state, setState] = useState<ApiState<T>>({ loading: path !== null });
   const key = JSON.stringify(params);
 
@@ -21,7 +22,7 @@ export function useApi<T>(path: string | null, params: Params = {}): ApiState<T>
         setState({ error, loading: false });
       });
     return () => controller.abort();
-  }, [path, key]);
+  }, [path, key, refresh]);
 
   return state;
 }
