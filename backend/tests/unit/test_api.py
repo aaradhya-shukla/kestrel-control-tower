@@ -186,3 +186,10 @@ def test_lowest_fill_outlets_route_scoped(client):
     for name in ("lowest_fill_warehouses", "lowest_fill_routes"):
         r = client.get(f"/analyses/{name}", params={"region": "South", "min_orders": 1})
         assert r.status_code == 200 and r.json()["view_average"]["label"] == "South average"
+
+
+def test_explain_route_scoped_and_refuses_unknown_region(client):
+    r = client.get("/explain", params={"region": "South", "period": "last_week"})
+    assert r.status_code == 400  # the fixture has no South orders in the week before
+    assert r.json()["message"] == "Fill rate (cases) has no data in one of the two periods in South"
+    assert client.get("/explain", params={"region": "Antarctica"}).status_code == 400

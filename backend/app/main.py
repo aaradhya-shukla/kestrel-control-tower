@@ -5,7 +5,7 @@ from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import analyses, data_quality, health, metrics
+from app.api.routes import analyses, data_quality, explain, health, metrics
 from app.core.config import REPO_ROOT
 from app.core.db import StoreNotReady, current_dates
 from app.core.errors import InvalidRequest, OutOfScope
@@ -15,6 +15,7 @@ app.include_router(health.router)
 app.include_router(metrics.router)
 app.include_router(data_quality.router)
 app.include_router(analyses.router)
+app.include_router(explain.router)
 
 
 def _error(status: int, error: str, message: str) -> JSONResponse:
