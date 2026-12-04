@@ -13,7 +13,7 @@ TOOL = [
         "previous": {"period": "Week of 15 Jun 2026", "value": "85.3%", "value_raw": 0.8530477},
         "change": {"formatted": "−3.4 pts", "raw": -3.3637},
         "no_stock": {"before": 1, "now": 6},
-        "noise_floor": {"value": 2.376},
+        "noise_floor": {"value": 2.376, "formatted": "2.4 pts"},
         "overstated_inr": 184500000.0,
     }
 ]
@@ -27,8 +27,9 @@ TOOL = [
         "Case fill in West fell from 85.3% to 81.9% (−3.4 pts).",
         "It dropped 3.4 points, from 85.3 to 81.9 percent.",  # sign and unit dropped
         "Fill was 81.94% last week.",  # more precision, still the tool's number
-        "Fill was 0.82 as a fraction.",  # fraction <-> percent
+        "Fill was 0.819 as a fraction.",  # fraction <-> percent, as fine as the shown 81.9%
         "No-stock cancellations went from 1 to 6, beyond a floor of 2.4 pts.",
+        "A floor of 2.38 pts.",  # the raw value, finer than shown
         "Across 13,098 orders.",  # digit grouping
         "Across 13098 orders.",
         "Order 13,098 of them.",
@@ -118,6 +119,20 @@ def test_strip_exempt_keeps_ordinary_numbers():
     assert "22" not in strip_exempt("81.9% in the week of 22 Jun 2026")
 
 
-def test_rounding_to_the_shown_precision_is_allowed():
-    # the floor is 2.376: "about 2" and "2.4" are both the tool's number at that precision
-    assert check("A noise floor of about 2 points (2.4 pts).", TOOL).ok
+@pytest.mark.parametrize(
+    ("answer", "ok"),
+    [
+        ("A noise floor of 2.4 pts.", True),  # as the tool formatted it
+        ("A noise floor of 2.38 pts.", True),  # raw 2.376 at finer precision
+        ("A noise floor of 2.376 pts.", True),
+        ("A noise floor of about 2 pts.", False),  # coarser than the tool showed
+        ("Fill was 81.94%.", True),  # raw 0.8194302 finer than the shown 81.9%
+        ("Fill was 81.9%.", True),
+        ("Fill was 82%.", False),  # coarser than the shown 81.9%
+        ("Down 3.36 pts.", True),  # raw change finer than the shown −3.4
+        ("Down 3 pts.", False),
+        ("A fraction of 0.82.", False),  # 82%, coarser than the shown 81.9%
+    ],
+)
+def test_precision_must_be_at_least_what_the_tool_showed(answer, ok):
+    assert check(answer, TOOL).ok is ok

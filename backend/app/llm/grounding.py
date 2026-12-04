@@ -1,8 +1,11 @@
 """Grounding check (D-25): every number in an answer must come from the tool outputs.
 
-Each number in the answer must equal a number in the tool results after normalisation:
-fraction <-> percent, rounding to the precision shown in the answer, sign and minus-character
-differences, and digit grouping (13,098 or 1,23,456). Exempt: dates and date ranges
+A number in the answer passes if it is
+  - a value the tools formatted, written as the tool wrote it ("81.9%" -> 81.9), or
+  - a raw tool value rounded to the same or finer precision than the tool displayed it:
+    with "2.4 pts" shown for 2.376, "2.4" and "2.38" pass and "2" fails.
+Sign and minus characters, digit grouping (13,098 or 1,23,456) and fraction <-> percent
+(0.8194 shown as "81.9%") are normalised. Exempt: dates and date ranges
 ("22–28 June 2026", "2026-06-30"), period labels ("Q1 FY27", "FY26", "week 26"), years, times,
 and any number that appears in the user's question (thresholds, top-N counts). Codes such as
 RT0052, OUT00272, F-16 or SKU00164 are identifiers, not numbers.
@@ -81,19 +84,6 @@ def _walk(obj) -> Iterable[float | str]:
             yield from _walk(v)
 
 
-def allowed_numbers(tool_outputs: list) -> set[float]:
-    """Every number in the tool outputs, as fraction and as percent, unsigned."""
-    allowed: set[float] = set()
-    for item in _walk(tool_outputs):
-        if isinstance(item, str):  # dates in tool strings do not license numbers either
-            values = [v for _, v, _ in _numbers(strip_exempt(item))]
-        else:
-            values = [abs(float(item))]
-        for v in values:
-            allowed |= {v, v * 100, v / 100}
-    return allowed
-
-
 def _shown(a: float, decimals: int) -> set[str]:
     """`a` as it could be written with `decimals` places: half-up, or as Python formats it
     (which is how the tools format their own values)."""
@@ -101,10 +91,47 @@ def _shown(a: float, decimals: int) -> set[str]:
     return {f"{a:.{decimals}f}", str(Decimal(repr(a)).quantize(step, rounding=ROUND_HALF_UP))}
 
 
-def _matches(value: float, decimals: int, allowed: set[float]) -> bool:
-    """True if some allowed number, rounded to the precision shown, is the number shown."""
+@dataclass(frozen=True)
+class Allowed:
+    """Numbers the tools gave: formatted ones as written, raw ones with the precision the tools
+    displayed them at (0 when no tool displayed them)."""
+
+    formatted: frozenset[str]
+    raw: tuple[tuple[float, int], ...]
+
+
+def allowed_numbers(tool_outputs: list) -> Allowed:
+    formatted: dict[str, tuple[float, int]] = {}
+    raws: list[float] = []
+    for item in _walk(tool_outputs):
+        if isinstance(item, str):  # dates in tool strings do not license numbers either
+            for _, value, decimals in _numbers(strip_exempt(item)):
+                formatted[f"{value:.{decimals}f}"] = (value, decimals)
+        else:
+            raws.append(abs(float(item)))
+    raw: list[tuple[float, int]] = []
+    exponents = (0, 2, -2)  # the raw value, as a percent, as a fraction of a percent
+    for r in raws:
+        # the finest precision any tool displayed r at, per scale
+        shown = {}
+        for e in exponents:
+            v = r * 10**e
+            hits = [d for f, d in formatted.values() if f"{f:.{d}f}" in _shown(v, d)]
+            if hits:
+                shown[e] = max(hits)
+        for e in exponents:
+            # d decimals at scale 10^j are d + (j - e) decimals at scale 10^e: "81.9%" (1 dp as a
+            # percent) asks for 3 dp as a fraction, so 0.819 passes and 0.82 does not
+            need = max((d + j - e for j, d in shown.items()), default=0)
+            raw.append((r * 10**e, max(need, 0)))
+    return Allowed(frozenset(formatted), tuple(raw))
+
+
+def _matches(value: float, decimals: int, allowed: Allowed) -> bool:
     written = f"{value:.{decimals}f}"
-    return any(written in _shown(a, decimals) for a in allowed)
+    if written in allowed.formatted:
+        return True
+    return any(decimals >= shown and written in _shown(v, decimals) for v, shown in allowed.raw)
 
 
 def check(answer: str, tool_outputs: list, question: str = "") -> Grounding:
