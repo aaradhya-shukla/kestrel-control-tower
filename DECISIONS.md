@@ -26,6 +26,10 @@ So far: the pipeline, the metric layer, the API and the front page, started by o
   eaches beside it), on-time, in-full, OTIF with an 80–95% tolerance sensitivity table, and
   excursions per 100 chilled deliveries. One service applies period, scope, filters and one
   breakdown; every number comes back with its definition, counts, `as_of` and build time.
+- Ask-anything (backend): the LLM can only call tools generated from the registry (no free
+  SQL); the server runs them in the view's scope and refuses anything outside it; every number
+  in an answer must match a tool output or the answer is blocked. Unanswerable questions get a
+  server-written reply and go to a question log. Tested with a scripted model; no LLM wired yet.
 - Region scope is a **server-checked view filter**: the server resolves it and injects it into
   every query, and the LLM cannot change it. Asking outside it is refused, never answered with
   another region's numbers. It is **not access control**: any caller may ask for any region

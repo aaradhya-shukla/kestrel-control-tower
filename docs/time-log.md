@@ -13,6 +13,7 @@ are recorded here too.
 | 2026-12-04 | 1f — milestone review fixes | 1.5 (estimate) | Sensitivity window bug, personal data never loaded, offline build, derived as-of, ports, national data-quality, real-data pins, docs. |
 | 2026-12-04 | 2 — front page | 2.5 (estimate) | lowest_fill_outlets + tests, weeks:N period, Vite/React/Mantine/Recharts page, Docker frontend stage, CI typecheck/build, cold start. |
 | 2026-12-04 | 2a + 3a — shared ranking rule, explain_change | 1.5 (estimate) | min 5 orders for every worst-first list with N-of-M, view average and thin-period messages; explain_change with noise floor, additive decomposition and explicit concentration. |
+| 2026-12-04 | 3b — ask-anything part 1 (backend) | 2.5 (estimate) | Five analyses + tests, tool layer, grounding, question log, FakeLLM, /ask with refusal and injection tests. |
 
 ## Measurements
 

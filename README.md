@@ -79,6 +79,9 @@ Without it the app still opens; `/health` (and later the freight tile) says
 | `GET /metrics/{name}` | `period` (`all_time`, `last_week`, `Q1 FY27`, `month:2026-06`, ...), `breakdown`, filters (`warehouse`, `route`, `outlet`, `channel`, `category`, `filter_region`), `tolerance`, `on_time_minutes` |
 | `GET /metrics/{name}/sensitivity` | OTIF at 80/85/90/95% tolerance |
 | `GET /data-quality` | Data-quality findings, counted from the data on each request |
+| `GET /analyses/{name}` | Governed analyses: the three rankings, `otif_by_region`, `excursions_by_month`, `returns_by_category_reason`, `routes_late`, `discontinued_after_date` |
+| `GET /explain` | `metric`, `period`: change vs the previous period, noise floor, drivers, concentration |
+| `POST /ask` | `{"question": ...}`: plain-English question answered through the governed tools (needs an LLM; the Anthropic client lands next, until then 503) |
 
 `region` on the metric routes sets the view's scope (e.g. `?region=South`). Asking for another
 region or one of its outlets inside that view returns `403 out of scope: this view is limited
