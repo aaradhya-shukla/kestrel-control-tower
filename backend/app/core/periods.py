@@ -2,6 +2,7 @@
 
 Accepted specs (case-insensitive):
   all_time · last_week · previous_week · week:YYYY-MM-DD (a Monday)
+  weeks:N (the last N complete Monday–Sunday weeks, ending with last_week)
   last_month · month:YYYY-MM · last_quarter · Q1 FY27 (also q1_fy27, q1-fy27) · FY27
   YYYY-MM-DD..YYYY-MM-DD
 The financial year runs April–March: FY27 = 1 Apr 2026 – 31 Mar 2027.
@@ -118,6 +119,13 @@ def _named(spec: str, dates: DataDates) -> Period:
 
 
 def _parse(spec: str, dates: DataDates) -> Period:
+    if m := re.fullmatch(r"weeks:(\d+)", spec):
+        n = int(m[1])
+        if not 1 <= n <= 104:
+            raise PeriodError(f"weeks:N takes 1 to 104 weeks, got {n}")
+        end = last_complete_week(dates.as_of).end
+        start = end - timedelta(days=7 * n - 1)
+        return Period(f"Last {n} weeks ({_d(start)} – {_d(end)})", start, end)
     if m := re.fullmatch(r"week:(\d{4}-\d{2}-\d{2})", spec):
         monday = date.fromisoformat(m[1])
         if monday.weekday() != 0:

@@ -93,3 +93,12 @@ def test_complete_weeks_drop_partial_edges():
 
 def test_last_week_label_shows_dates():
     assert resolve_period("last_week", DATES).label == "Last week (22 Jun 2026 – 28 Jun 2026)"
+
+
+def test_last_n_complete_weeks():
+    p = resolve_period("weeks:13", DATES)
+    assert (p.start, p.end) == (date(2026, 3, 30), date(2026, 6, 28))
+    assert p.start.weekday() == 0 and (p.end - p.start).days + 1 == 13 * 7
+    assert p.label == "Last 13 weeks (30 Mar 2026 – 28 Jun 2026)"
+    with pytest.raises(PeriodError):
+        resolve_period("weeks:0", DATES)
