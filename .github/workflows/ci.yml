@@ -8,5 +8,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Lint and test (realdata skipped: no DB in CI; LLM is faked)
+      - name: "Lint and test (realdata skipped, no DB in CI; LLM is faked)"
         run: make test
+
+  docker:
+    # Build only (no run): catches a broken Dockerfile or compose file on every push.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid
+        run: PACK_PATH=/tmp docker compose config --quiet
+      - name: Build partner API image
+        run: docker build -f docker/partner-api.Dockerfile -t kestrel-partner-api:ci .
+      - name: Build app image
+        run: docker build -f docker/app.Dockerfile -t kestrel-app:ci .
