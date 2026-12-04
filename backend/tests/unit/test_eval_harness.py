@@ -82,10 +82,11 @@ def test_outputs_are_exactly_what_ask_returned(con, tmp_path):
     t = json.loads((transcripts / "q6_competitor_price.json").read_text())
     assert (t["model"], t["recorded_at"], t["status"], t["passed"]) == (
         "fake", "2026-12-05T00:00:00+00:00", "cannot_answer", True)  # fmt: skip
+    assert t["served_by"] == ["fake"]
     assert t["answer"] == records[0]["result"]["answer"]
     md = (tmp_path / "results.md").read_text()
     assert "- Model: `fake`" in md and "Passed: **1 of 1**" in md
-    row = '| q6_competitor_price | National | cannot_answer | cannot_answer({"topic": '
+    row = '| q6_competitor_price | National | fake | cannot_answer | cannot_answer({"topic": '
     assert row in md
 
 

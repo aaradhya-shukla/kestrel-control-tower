@@ -30,6 +30,8 @@ class LLMReply:
     refused: bool = False
     # provider content to send back unchanged on the next turn (thinking blocks must not change)
     raw: list | None = None
+    # the model that produced this turn: differs from the requested one when a fallback ran
+    served_by: str | None = None
 
 
 class LLMClient(Protocol):

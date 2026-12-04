@@ -40,7 +40,8 @@ function NoKey({ refresh }: { refresh?: string }) {
               </Badge>
             </Group>
             <Text size="xs" c="dimmed">
-              Recorded {stamp(tr.recorded_at)} with {tr.model} ({tr.prompt_version}) · view {tr.view}{" "}
+              Recorded {stamp(tr.recorded_at)} · answered by {tr.served_by?.join(", ") || tr.model}{" "}
+              ({tr.prompt_version}) · view {tr.view}{" "}
               · data as of {day(tr.data_as_of)}
             </Text>
             <AnswerView result={tr} />
@@ -132,7 +133,8 @@ export function AskScreen({ region, health }: { region: string | null; health?: 
           {result && (
             <Card withBorder>
               <Text size="xs" c="dimmed" mb="xs">
-                {result.question} · view {result.scope.label} · {result.model} · data as of{" "}
+                {result.question} · view {result.scope.label} · answered by{" "}
+                {result.served_by?.join(", ") || result.model} · data as of{" "}
                 {day(result.as_of)}
               </Text>
               <AnswerView result={result} />

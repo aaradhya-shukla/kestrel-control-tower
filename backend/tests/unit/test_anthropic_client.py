@@ -58,6 +58,7 @@ def test_a_tool_turn_then_an_answer_over_http(con, tmp_path):
     west = resolve_scope(con, "West")
     r = ask(con, "fill rate last week", view=west, llm=script.client(), data_dir=tmp_path)
     assert r["status"] == "answered" and r["model"] == "claude-sonnet-5-5"
+    assert r["served_by"] == ["claude-sonnet-5-5"]
 
     first = script.body(0)
     assert first["model"] == "claude-sonnet-5-5" and first["max_tokens"] == 16000
@@ -149,3 +150,11 @@ def test_model_comes_from_settings_and_fallback_only_where_supported(monkeypatch
         system="s", messages=[{"role": "user", "content": "q"}], tools=[]
     )
     assert "fallbacks" not in script.body(0)  # no server-side fallback for Haiku
+
+
+def test_served_by_records_a_fallback_model(con, tmp_path):
+    fell_back = message([{"type": "text", "text": "No numbers here."}], "end_turn")
+    fell_back["model"] = "claude-sonnet-5"  # the API reports the model that answered
+    script = Script((200, fell_back))
+    r = ask(con, "q", view=resolve_scope(con, None), llm=script.client(), data_dir=tmp_path)
+    assert (r["model"], r["served_by"]) == ("claude-sonnet-5-5", ["claude-sonnet-5"])

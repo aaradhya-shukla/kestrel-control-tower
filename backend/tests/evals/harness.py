@@ -97,6 +97,7 @@ def write_outputs(
             "data_as_of": as_of,
             "passed": r["passed"],
             "problems": r["problems"],
+            "served_by": res.get("served_by", []),
             **{k: res.get(k) for k in ("status", "answer", "tool_calls", "grounding")},
         }
         (transcripts_dir / f"{case['id']}.json").write_text(
@@ -114,8 +115,8 @@ def write_outputs(
         "",
         "Recorded by `make evals` against the real model. Transcripts: `docs/transcripts/`.",
         "",
-        "| Case | View | Status | Tool calls | Grounding | Result |",
-        "|---|---|---|---|---|---|",
+        "| Case | View | Answered by | Status | Tool calls | Grounding | Result |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in records:
         case, res = r["case"], r["result"]
@@ -133,7 +134,8 @@ def write_outputs(
         )
         verdict = "pass" if r["passed"] else "FAIL: " + "; ".join(r["problems"])
         lines.append(
-            f"| {case['id']} | {case['view'] or 'National'} | {res.get('status')} | "
+            f"| {case['id']} | {case['view'] or 'National'} | "
+            f"{', '.join(res.get('served_by') or []) or 'n/a'} | {res.get('status')} | "
             f"{_cell(calls)} | {_cell(grounding)} | {_cell(verdict)} |"
         )
     results_path.parent.mkdir(parents=True, exist_ok=True)

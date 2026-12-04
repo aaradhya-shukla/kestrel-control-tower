@@ -123,6 +123,7 @@ export type AskResult = {
   grounding?: { ok: boolean; checked: string[]; unmatched: string[] };
   as_of?: string;
   model?: string;
+  served_by?: string[];
   prompt_version?: string;
 };
 
@@ -132,6 +133,7 @@ export type Transcript = {
   view: string;
   recorded_at: string;
   model: string;
+  served_by?: string[];
   prompt_version: string;
   data_as_of: string;
   passed: boolean;

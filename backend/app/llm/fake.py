@@ -23,15 +23,16 @@ class FakeLLM:
     def complete(self, *, system: str, messages: list[dict], tools: list[dict]) -> LLMReply:
         self.calls.append({"system": system, "messages": list(messages), "tools": tools})
         if not self.script:
-            return LLMReply(text="I have nothing more to add.")
+            return LLMReply(text="I have nothing more to add.", served_by=self.model)
         step = self.script.pop(0)
         if isinstance(step, list):
             n = len(self.calls)
             return LLMReply(
                 tool_calls=tuple(ToolCall(f"call_{n}_{i}", name, args)
-                                 for i, (name, args) in enumerate(step))
+                                 for i, (name, args) in enumerate(step)),
+                served_by=self.model,
             )  # fmt: skip
         if callable(step):
             results = [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
-            return LLMReply(text=step(results))
-        return LLMReply(text=step)
+            return LLMReply(text=step(results), served_by=self.model)
+        return LLMReply(text=step, served_by=self.model)

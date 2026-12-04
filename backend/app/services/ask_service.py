@@ -57,6 +57,7 @@ def ask(
     calls: list[dict] = []
     results: list[dict] = []
     arg_errors = 0
+    served_by: list[str] = []  # every model that produced a turn, in order, without repeats
 
     def reply(status: str, answer: str, **extra) -> dict:
         return {
@@ -68,11 +69,14 @@ def ask(
             "as_of": dates.as_of.isoformat(),
             "prompt_version": PROMPT_VERSION,
             "model": llm.model,
+            "served_by": served_by,
             **extra,
         }
 
     for _ in range(max_rounds):
         r = llm.complete(system=system, messages=messages, tools=specs)
+        if r.served_by and r.served_by not in served_by:
+            served_by.append(r.served_by)
         if r.refused:
             return reply("declined", r.text or "The model declined to answer this question.")
         if not r.tool_calls:

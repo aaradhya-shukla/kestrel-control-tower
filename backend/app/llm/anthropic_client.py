@@ -81,11 +81,14 @@ class AnthropicClient:
         except anthropic.APIConnectionError as e:
             raise LLMUnavailable("could not reach the Anthropic API") from e
 
+        served_by = response.model  # the model that answered, after any fallback
         if response.stop_reason == "refusal":
             category = getattr(response.stop_details, "category", None)
             reason = f" ({category})" if category else ""
             return LLMReply(
-                text=f"The model declined to answer this question{reason}.", refused=True
+                text=f"The model declined to answer this question{reason}.",
+                refused=True,
+                served_by=served_by,
             )
 
         text = "".join(b.text for b in response.content if b.type == "text").strip() or None
@@ -95,4 +98,4 @@ class AnthropicClient:
             if b.type == "tool_use"
         )
         raw = [b.model_dump(mode="json", exclude_none=True) for b in response.content]
-        return LLMReply(text=text, tool_calls=calls, raw=raw)
+        return LLMReply(text=text, tool_calls=calls, raw=raw, served_by=served_by)
