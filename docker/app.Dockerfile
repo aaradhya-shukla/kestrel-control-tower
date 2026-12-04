@@ -16,8 +16,6 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
 RUN uv sync --frozen --no-dev
 ENV PATH=/app/.venv/bin:$PATH
-# Install DuckDB's sqlite extension now, so startup needs no network.
-RUN python -c "import duckdb; duckdb.connect().execute('INSTALL sqlite')"
 COPY --from=frontend /frontend/dist /app/frontend/dist
 ENV DATA_DIR=/data PACK_PATH=/pack
 EXPOSE 8000

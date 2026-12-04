@@ -19,6 +19,7 @@ are recorded here too.
 | Built store size | 72 MB DuckDB (raw + clean + marts) | same |
 | Before marts (step 1b) | 1.1 s, 24 MB | same |
 | Build inside the app container at startup | 1.7–1.8 s | Docker Desktop 28.5.1 on the M3 |
+| `kestrel build` after the offline loader (Python `sqlite3` → CSV → DuckDB, no extension) | 3.7–3.8 s (3 runs) | Apple M3, 2026-12-04; the raw load is ~3.0 s of it, identical output to the extension load |
 
 ## Cold-start proof (2026-12-04)
 

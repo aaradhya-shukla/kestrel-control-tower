@@ -17,6 +17,10 @@ def _build() -> bool:
     except BuildError as e:
         print(f"kestrel: {e}", file=sys.stderr)
         return False
+    except Exception as e:  # anything else: one line, details are in the run log
+        first_line = str(e).strip().splitlines()[0] if str(e).strip() else ""
+        print(f"kestrel: build failed: {type(e).__name__}: {first_line}", file=sys.stderr)
+        return False
     print(
         f"built {result.path} ({result.raw_rows:,} raw rows) in {result.seconds:.1f}s", flush=True
     )

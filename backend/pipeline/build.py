@@ -15,10 +15,11 @@ import duckdb
 
 from app.core import db as store
 from pipeline.ingest.run_log import record_run
+from pipeline.load_sqlite import load_raw
 
 SOURCE_NAME = "kestrel_ops.db"
 SQL_DIR = Path(__file__).parent / "sql"
-LAYERS = ("raw", "clean", "marts")
+LAYERS = ("clean", "marts")  # raw is loaded by load_sqlite; these run as SQL files
 
 
 class BuildError(Exception):
@@ -76,20 +77,12 @@ def build_duckdb(
     tmp = final.with_name(final.stem + store.BUILDING_SUFFIX + store.STORE_SUFFIX)
     con = duckdb.connect(str(tmp))
     try:
-        con.execute("INSTALL sqlite; LOAD sqlite;")
-        quoted = str(sqlite_path).replace("'", "''")
-        con.execute(f"ATTACH '{quoted}' AS src (TYPE sqlite, READ_ONLY)")
+        con.execute("CREATE SCHEMA raw")
+        raw_rows = load_raw(con, sqlite_path, data_dir)
         for layer in LAYERS:
             con.execute(f"CREATE SCHEMA {layer}")
             for sql_file in sorted((SQL_DIR / layer).glob("*.sql")):
                 con.execute(sql_file.read_text())
-        con.execute("DETACH src")
-        raw_rows = sum(
-            con.execute(f"SELECT count(*) FROM raw.{t}").fetchone()[0]
-            for (t,) in con.execute(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'raw'"
-            ).fetchall()
-        )
         seconds = time.perf_counter() - started
         con.execute(
             "CREATE TABLE build_info AS SELECT current_timestamp AS built_at, "
@@ -109,10 +102,16 @@ def build_duckdb(
 
 
 def build(pack_path: str | None, data_dir: Path, shown_as: str | None = None) -> BuildResult:
-    """Full build. Config errors are raised before anything is logged or written."""
+    """Full build. Config errors are raised before anything is logged or written. On any other
+    failure the copied database is removed and the previous store keeps serving."""
     source = source_db_path(pack_path, shown_as)
     started = time.perf_counter()
     with record_run(data_dir, "ops_db") as run:
-        result = build_duckdb(copy_source(source, data_dir), data_dir)
+        copied = copy_source(source, data_dir)
+        try:
+            result = build_duckdb(copied, data_dir)
+        except BaseException:
+            copied.unlink(missing_ok=True)
+            raise
         run.rows = result.raw_rows
     return BuildResult(result.path, time.perf_counter() - started, result.raw_rows)

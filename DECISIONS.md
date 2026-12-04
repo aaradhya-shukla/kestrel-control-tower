@@ -8,7 +8,8 @@ So far: the pipeline, the metric layer and the API, started by one `docker compo
 (about 14 s from a fresh clone). No front page or ask screen yet.
 - `kestrel build` copies the client's SQLite file out of the pack and builds DuckDB
   (`raw → clean → marts`) into a new **versioned** file, then atomically repoints a small
-  pointer file at it; a failed build leaves the previous store serving. 1.3 s on an M3.
+  pointer file at it; a failed build leaves the previous store serving. 3.8 s on an M3, offline:
+  the SQLite file is read with Python's `sqlite3`, not a downloaded DuckDB extension.
   Versioned, not renamed over one path: DuckDB reuses its in-process instance for a path while
   any connection is open, so a renamed file stayed invisible to the running API (reproduced,
   and tested). A new path per build makes the next request see it with no restart; old stores

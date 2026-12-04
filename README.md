@@ -78,8 +78,7 @@ make test    # ruff + unit + golden (+ real-data checks when a built store exist
 The build writes to `DATA_DIR` (default `./data`, gitignored): a copy of the SQLite file,
 the analytical store as `store_<timestamp>.duckdb` with `current_store` naming the live one,
 and `ingest.sqlite` (run log). Rebuilding while the API runs (`kestrel build`) is picked up
-by the next request; superseded stores are removed after 10 minutes. Outside Docker the first
-build downloads DuckDB's `sqlite` extension once (the Docker image has it built in).
+by the next request; superseded stores are removed after 10 minutes. The build needs no network: the SQLite file is read with Python's `sqlite3`.
 
 ## Repo map
 

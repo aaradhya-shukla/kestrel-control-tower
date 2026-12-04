@@ -1,3 +1,5 @@
+import sqlite3
+
 import duckdb
 import pytest
 
@@ -5,6 +7,7 @@ from app.core.db import live_store
 from pipeline import build as build_mod
 from pipeline.build import BuildError, build, source_db_path
 from pipeline.cli import main
+from pipeline.ingest.run_log import last_runs
 from tests.conftest import make_pack
 
 RAW_TABLES = {
@@ -78,22 +81,71 @@ def test_build_publishes_a_new_store_and_leaves_no_temp_files(tmp_path):
     assert files(data) == ["current_store", "ingest.sqlite", "kestrel_ops.db", "store_*", "store_*"]
 
 
-def test_failed_build_keeps_previous_live_file(tmp_path, monkeypatch):
+def _break_clean_layer(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_mod, "LAYERS", ("clean",))
+    monkeypatch.setattr(build_mod, "SQL_DIR", tmp_path / "broken_sql")
+    (tmp_path / "broken_sql" / "clean").mkdir(parents=True)
+    (tmp_path / "broken_sql" / "clean" / "01.sql").write_text("SELECT * FROM no_such_table;")
+
+
+def test_failed_build_keeps_previous_store_and_removes_the_copy(tmp_path, monkeypatch):
     pack = make_pack(tmp_path / "pack")
     data = tmp_path / "data"
     first = build(str(pack), data)
     live_before = first.path.read_bytes()
 
-    monkeypatch.setattr(build_mod, "LAYERS", ("raw",))
-    monkeypatch.setattr(build_mod, "SQL_DIR", tmp_path / "broken_sql")
-    (tmp_path / "broken_sql" / "raw").mkdir(parents=True)
-    (tmp_path / "broken_sql" / "raw" / "01.sql").write_text("SELECT * FROM no_such_table;")
+    _break_clean_layer(tmp_path, monkeypatch)
     with pytest.raises(duckdb.Error):
         build(str(pack), data)
 
     assert first.path.read_bytes() == live_before
     assert live_store(data) == first.path
-    assert files(data) == ["current_store", "ingest.sqlite", "kestrel_ops.db", "store_*"]
+    assert files(data) == ["current_store", "ingest.sqlite", "store_*"]
+    [failed, _] = last_runs(data, limit=2)
+    assert failed["status"] == "failed" and "no_such_table" in failed["error"]
+
+
+def test_cli_build_failure_is_one_line_without_traceback(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PACK_PATH", str(make_pack(tmp_path / "pack")))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    _break_clean_layer(tmp_path, monkeypatch)
+    assert main(["build"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("kestrel: build failed: CatalogException: ")
+    assert err.count("\n") == 1 and "Traceback" not in err
+    assert not (tmp_path / "data" / "kestrel_ops.db").exists()
+
+
+def test_missing_source_table_fails_clearly(tmp_path, capsys, monkeypatch):
+    pack = make_pack(tmp_path / "pack")
+    con = sqlite3.connect(pack / "data" / "kestrel_ops.db")
+    con.execute("DROP TABLE promotions")
+    con.commit()
+    con.close()
+    monkeypatch.setenv("PACK_PATH", str(pack))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    assert main(["build"]) == 1
+    assert "source table 'promotions' is missing" in capsys.readouterr().err
+
+
+def test_build_needs_no_extension_download(tmp_path, monkeypatch):
+    """Offline: any attempt to fetch a DuckDB extension would hit a dead repository."""
+    real_connect = duckdb.connect
+
+    def offline_connect(database=":memory:", *args, **kwargs):
+        config = {
+            "extension_directory": str(tmp_path / "no_extensions"),
+            "custom_extension_repository": "http://127.0.0.1:9",
+            "autoinstall_known_extensions": False,
+            "autoload_known_extensions": False,
+        }
+        return real_connect(database, *args, config=config, **kwargs)
+
+    monkeypatch.setattr(build_mod.duckdb, "connect", offline_connect)
+    result = build(
+        str(make_pack(tmp_path / "pack", {"regions": [{"region_id": 1}]})), tmp_path / "d"
+    )
+    assert result.raw_rows == 1
 
 
 def test_wrong_pack_path_message_names_the_users_path(tmp_path):
