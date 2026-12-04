@@ -109,3 +109,21 @@ metrics:
         Indicative. The excursion flag disagrees with recorded temperatures (16k trips above
         8 °C unflagged) and fires at about 3% on every load type, chilled or not.
       findings: [F-16, F-17]
+
+# Governed analyses (D-23): fixed questions with their own SQL, same scope and period rules.
+analyses:
+  lowest_fill_outlets:
+    label: Lowest case fill outlets
+    description: >-
+      The outlets with the lowest case fill rate in a period, worst first, among outlets with at
+      least min_orders orders (default 5). Closed and deleted outlets are excluded here; test
+      outlets are excluded everywhere. Each outlet shows its order count and cases short beside
+      its rate. Same order set as the case fill rate; dated by order date.
+    date_basis: order_date
+    params:
+      n: {type: int, default: 5, min: 1, max: 50}
+      min_orders: {type: int, default: 5, min: 1, max: 1000}
+    note: >-
+      Outlets with few orders swing a lot from sample size alone, so a low rank does not by itself
+      separate an outlet from the rest. Read each rate with its order count.
+    owner: Head of Supply Chain Operations

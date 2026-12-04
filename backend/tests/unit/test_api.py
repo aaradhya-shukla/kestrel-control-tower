@@ -172,3 +172,12 @@ def test_data_quality_is_national_and_refuses_a_region(client):
     r = client.get("/data-quality", params={"region": "South"})
     assert r.status_code == 400
     assert r.json()["message"] == "/data-quality is national and does not take a region scope"
+
+
+def test_lowest_fill_outlets_route_scoped(client):
+    r = client.get("/analyses/lowest_fill_outlets", params={"region": "South", "min_orders": 1})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["scope"]["label"] == "South"
+    assert {row["outlet_code"] for row in body["rows"]} == {"OUT00002"}
+    assert client.get("/analyses/profit").status_code == 404

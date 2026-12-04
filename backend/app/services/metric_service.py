@@ -82,21 +82,22 @@ def format_value(metric: Metric, value: float | None) -> str:
     return f"{value:.{metric.precision}f}"
 
 
-def _params(metric: Metric, given: dict | None) -> dict:
+def bind_params(name: str, declared: dict, given: dict | None) -> dict:
+    """Validate caller parameters against the registry's declared ones; fill defaults."""
     given = dict(given or {})
-    unknown = set(given) - metric.params.keys()
+    unknown = set(given) - declared.keys()
     if unknown:
-        raise InvalidRequest(f"{metric.name} does not take {sorted(unknown)}")
+        raise InvalidRequest(f"{name} does not take {sorted(unknown)}")
     out = {}
-    for name, p in metric.params.items():
-        raw = given.get(name, p.default)
+    for param, p in declared.items():
+        raw = given.get(param, p.default)
         try:
             value = p.type(raw)
         except (TypeError, ValueError):
-            raise InvalidRequest(f"{name} must be a {p.type.__name__}, got {raw!r}") from None
+            raise InvalidRequest(f"{param} must be a {p.type.__name__}, got {raw!r}") from None
         if not p.min <= value <= p.max:
-            raise InvalidRequest(f"{name} must be between {p.min} and {p.max}, got {value}")
-        out[name] = value
+            raise InvalidRequest(f"{param} must be between {p.min} and {p.max}, got {value}")
+        out[param] = value
     return out
 
 
@@ -146,7 +147,7 @@ def compute_metric(
     metric = get_metric(name)
     dates = read_dates(con)
     resolved_period = resolve_period(period, dates)
-    bound = _params(metric, params)
+    bound = bind_params(metric.name, metric.params, params)
     if breakdown is not None and breakdown not in metric.breakdowns:
         raise InvalidRequest(
             f"{metric.name} cannot be broken down by {breakdown!r}; "

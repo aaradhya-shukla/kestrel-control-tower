@@ -112,10 +112,7 @@ def _metric(name: str, spec: dict) -> Metric:
     unknown = set(spec["breakdowns"]) - DIMENSIONS.keys()
     if unknown:
         raise ValueError(f"registry: {name} has unknown breakdowns {sorted(unknown)}")
-    params = {
-        p: Param({"int": int, "float": float}[v["type"]], v["default"], v["min"], v["max"])
-        for p, v in (spec.get("params") or {}).items()
-    }
+    params = _params(spec)
     sensitivity = spec.get("sensitivity")
     if sensitivity and sensitivity["param"] not in params:
         raise ValueError(f"registry: {name} sensitivity on undeclared param")
@@ -142,7 +139,58 @@ def _metric(name: str, spec: dict) -> Metric:
     )
 
 
+def _params(spec: dict) -> dict[str, Param]:
+    return {
+        p: Param({"int": int, "float": float}[v["type"]], v["default"], v["min"], v["max"])
+        for p, v in (spec.get("params") or {}).items()
+    }
+
+
+@dataclass(frozen=True)
+class Analysis:
+    """A governed analysis: a fixed question with its own template (D-23)."""
+
+    name: str
+    label: str
+    description: str
+    date_basis: str
+    params: dict[str, Param]
+    note: str
+    owner: str
+    sql: str
+
+
+def _analysis(name: str, spec: dict) -> Analysis:
+    sql_path = METRICS_DIR / "sql" / f"{name}.sql"
+    if not sql_path.is_file():
+        raise ValueError(f"registry: analysis {name} has no template at {sql_path}")
+    params = _params(spec)
+    sql = sql_path.read_text().strip().rstrip(";")
+    # every analysis must apply the period and the server-injected scope
+    for p in ("start", "end", "scope_region_id"):
+        if f"${p}" not in sql:
+            raise ValueError(f"registry: analysis {name} template never uses ${p}")
+    return Analysis(
+        name=name,
+        label=spec["label"],
+        description=" ".join(spec["description"].split()),
+        date_basis=spec["date_basis"],
+        params=params,
+        note=" ".join(spec["note"].split()),
+        owner=spec["owner"],
+        sql=sql,
+    )
+
+
+def _load() -> dict:
+    return yaml.safe_load((METRICS_DIR / "registry.yaml").read_text())
+
+
 @cache
 def load_registry() -> dict[str, Metric]:
-    spec = yaml.safe_load((METRICS_DIR / "registry.yaml").read_text())
-    return {name: _metric(name, m) for name, m in spec["metrics"].items()}
+    return {name: _metric(name, m) for name, m in _load()["metrics"].items()}
+
+
+@cache
+def load_analyses() -> dict[str, Analysis]:
+    return {name: _analysis(name, a) for name, a in (_load().get("analyses") or {}).items()}
