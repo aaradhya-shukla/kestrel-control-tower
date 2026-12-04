@@ -1,7 +1,8 @@
-import { Container, Grid, Group, SegmentedControl, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Container, Grid, Group, SegmentedControl, SimpleGrid, Stack, Tabs, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 
 import type { Health, MetricResult } from "./api";
+import { AskScreen } from "./components/AskScreen";
 import { DataQualityPanel } from "./components/DataQualityPanel";
 import { FreightTile } from "./components/FreightTile";
 import { Header } from "./components/Header";
@@ -46,6 +47,14 @@ export function App() {
     setQuery("period", p === "last_month" ? null : p);
     setPeriodState(p);
   };
+  const [screen, setScreenState] = useState(() =>
+    query().get("screen") === "ask" ? "ask" : "front",
+  );
+  const setScreen = (v: string | null) => {
+    const next = v === "ask" ? "ask" : "front";
+    setQuery("screen", next === "ask" ? "ask" : null);
+    setScreenState(next);
+  };
   const [tick, setTick] = useState(0);
 
   // /health every minute: a rebuild changes data_built_at, which refetches every tile.
@@ -73,27 +82,39 @@ export function App() {
           region={region}
           onRegion={setRegion}
         />
-        <Group justify="space-between">
-          <Text fw={600}>{region ?? "All regions"}</Text>
-          <SegmentedControl data={PERIODS} value={period} onChange={setPeriod} size="xs" />
-        </Group>
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
-          <QuarterTile region={region} refresh={refresh} />
-          <FillTile {...view} />
-          <OnTimeTile {...view} />
-          <OtifTile {...view} />
-          <ExcursionsTile {...view} />
-        </SimpleGrid>
-        <WeeklyChart region={region} refresh={refresh} />
-        <WorstLists {...view} />
-        <Grid>
-          <Grid.Col span={{ base: 12, md: 3 }}>
-            <FreightTile health={health.data} />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, md: 9 }}>
-            <DataQualityPanel refresh={refresh} />
-          </Grid.Col>
-        </Grid>
+        <Tabs value={screen} onChange={setScreen}>
+          <Tabs.List>
+            <Tabs.Tab value="front">Front page</Tabs.Tab>
+            <Tabs.Tab value="ask">Ask</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+        {screen === "ask" ? (
+          <AskScreen region={region} health={health.data} />
+        ) : (
+          <>
+          <Group justify="space-between">
+            <Text fw={600}>{region ?? "All regions"}</Text>
+            <SegmentedControl data={PERIODS} value={period} onChange={setPeriod} size="xs" />
+          </Group>
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
+            <QuarterTile region={region} refresh={refresh} />
+            <FillTile {...view} />
+            <OnTimeTile {...view} />
+            <OtifTile {...view} />
+            <ExcursionsTile {...view} />
+          </SimpleGrid>
+          <WeeklyChart region={region} refresh={refresh} />
+          <WorstLists {...view} />
+          <Grid>
+            <Grid.Col span={{ base: 12, md: 3 }}>
+              <FreightTile health={health.data} />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 9 }}>
+              <DataQualityPanel refresh={refresh} />
+            </Grid.Col>
+          </Grid>
+          </>
+        )}
       </Stack>
     </Container>
   );

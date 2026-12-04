@@ -95,7 +95,54 @@ export type Health = {
   data_window?: { as_of: string; data_start: string; source: string };
   as_of: string | null;
   freight: { loaded: boolean; message: string; rows?: number };
+  ask: { llm_configured: boolean };
 };
+
+export type ToolCallRecord = {
+  name: string;
+  args: Record<string, unknown>;
+  error?: string;
+  output?: unknown;
+};
+
+export type AskStatus =
+  | "answered"
+  | "refused"
+  | "cannot_answer"
+  | "blocked"
+  | "failed"
+  | "declined"
+  | "incomplete";
+
+export type AskResult = {
+  status: AskStatus;
+  answer: string;
+  question: string;
+  scope: Scope;
+  tool_calls: ToolCallRecord[];
+  grounding?: { ok: boolean; checked: string[]; unmatched: string[] };
+  as_of?: string;
+  model?: string;
+  prompt_version?: string;
+};
+
+export type Transcript = {
+  case: string;
+  question: string;
+  view: string;
+  recorded_at: string;
+  model: string;
+  prompt_version: string;
+  data_as_of: string;
+  passed: boolean;
+  problems: string[];
+  status: AskStatus;
+  answer: string;
+  tool_calls: ToolCallRecord[];
+  grounding?: { ok: boolean; checked: string[]; unmatched: string[] };
+};
+
+export type Transcripts = { recorded: boolean; transcripts: Transcript[]; message: string | null };
 
 export class ApiError extends Error {
   constructor(
@@ -126,4 +173,17 @@ export async function getJson<T>(path: string, params: Params, signal?: AbortSig
     throw new ApiError(res.status, body?.message ?? `${res.status} ${res.statusText}`);
   }
   return body as T;
+}
+
+export async function postJson<T>(path: string, params: Params, body: unknown): Promise<T> {
+  const res = await fetch(url(path, params), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.message ?? `${res.status} ${res.statusText}`);
+  }
+  return data as T;
 }
