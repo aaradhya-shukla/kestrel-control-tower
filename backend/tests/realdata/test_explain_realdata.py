@@ -39,3 +39,17 @@ def test_warehouses_and_routes_reported_as_spread(west_last_week):
     assert c["warehouse"]["concentrated"] is False
     assert c["route"]["concentrated"] is False
     assert c["warehouse"]["text"].startswith("Spread across warehouses with no clear concentration")
+
+
+def test_floor_matches_the_brief_and_top_driver_is_no_stock(west_last_week):
+    assert west_last_week["noise_floor"]["value"] == pytest.approx(2.38, abs=0.05)
+    assert west_last_week["drivers"]["order_status"][0]["label"] == "CANCELLED"
+
+
+def test_below_the_floor_says_no_meaningful_change(db):
+    r = explain_change(db, "fill_rate_cases", period="last_week")  # national: +0.2 vs 0.8 floor
+    assert r["meaningful"] is False and r["drivers"] == {}
+    assert abs(r["change"]["value"]) < r["noise_floor"]["value"]
+    assert r["summary"][-1] == (
+        "No meaningful change: the movement is within normal week-to-week variation."
+    )

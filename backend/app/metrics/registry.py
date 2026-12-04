@@ -159,49 +159,72 @@ class RankingRule:
 RANKING_PARAMS = {"n": Param(int, 5, 1, 50)}
 
 
+KINDS = ("ranking", "breakdown", "sql")
+
+
 @dataclass(frozen=True)
 class Analysis:
-    """A governed ranking: `metric` ranked by `by`, worst first, under the shared rule (D-23).
-    `sql`, when set, computes the per-entity rows itself (e.g. to exclude closed outlets)."""
+    """A governed analysis (D-23), one of three kinds:
+    - ranking: `metric` by `by`, worst first, under the shared ranking rule;
+    - breakdown: `metric` by `by` (e.g. OTIF by region), with the metric's own caveat;
+    - sql: its own template, run by a named runner in analysis_service.
+    `sql`, when set on a ranking, computes the per-entity rows itself (e.g. closed outlets)."""
 
     name: str
+    kind: str
     label: str
-    entity: str
-    metric: str
-    by: str
     description: str
     owner: str
     params: dict[str, Param]
+    default_period: str
+    metric: str | None = None
+    by: str | None = None
+    entity: str | None = None
     sql: str | None = None
+    caveat: dict | None = None
 
 
 def _analysis(name: str, spec: dict, rule: RankingRule, metrics: dict[str, Metric]) -> Analysis:
-    metric = metrics.get(spec["metric"])
-    if metric is None:
-        raise ValueError(f"registry: analysis {name} ranks unknown metric {spec['metric']!r}")
-    if spec["by"] not in metric.breakdowns:
-        raise ValueError(f"registry: analysis {name}: {metric.name} has no {spec['by']} breakdown")
+    kind = spec.get("kind", "ranking")
+    if kind not in KINDS:
+        raise ValueError(f"registry: analysis {name} has unknown kind {kind!r}")
+    metric_name = spec.get("metric")
+    if kind in ("ranking", "breakdown"):
+        metric = metrics.get(metric_name)
+        if metric is None:
+            raise ValueError(f"registry: analysis {name} uses unknown metric {metric_name!r}")
+        if spec["by"] not in metric.breakdowns:
+            raise ValueError(
+                f"registry: analysis {name}: {metric.name} has no {spec['by']} breakdown"
+            )
     sql = None
     if spec.get("sql"):
         sql_path = METRICS_DIR / "sql" / spec["sql"]
         if not sql_path.is_file():
             raise ValueError(f"registry: analysis {name} has no template at {sql_path}")
         sql = sql_path.read_text().strip().rstrip(";")
-        # a custom template must apply the period and the server-injected scope
+        # a template must apply the period and the server-injected scope
         for p in ("start", "end", "scope_region_id"):
             if f"${p}" not in sql:
                 raise ValueError(f"registry: analysis {name} template never uses ${p}")
-    params = {**RANKING_PARAMS, "min_orders": Param(int, rule.min_orders, 1, 1000)}
+    elif kind == "sql":
+        raise ValueError(f"registry: analysis {name} is kind sql but has no template")
+    params = _params(spec)
+    if kind == "ranking":
+        params = {**RANKING_PARAMS, "min_orders": Param(int, rule.min_orders, 1, 1000), **params}
     return Analysis(
         name=name,
+        kind=kind,
         label=spec["label"],
-        entity=spec["entity"],
-        metric=metric.name,
-        by=spec["by"],
         description=" ".join(spec["description"].split()),
         owner=spec["owner"],
         params=params,
+        default_period=spec.get("default_period", "last_month"),
+        metric=metric_name,
+        by=spec.get("by"),
+        entity=spec.get("entity"),
         sql=sql,
+        caveat=_caveat(name, spec.get("caveat")),
     )
 
 

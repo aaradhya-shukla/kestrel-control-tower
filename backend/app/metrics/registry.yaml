@@ -158,3 +158,73 @@ analyses:
       orders in the period, each with its order count and cases short, and the view's average for
       comparison. Same definition as the case fill rate.
     owner: Head of Supply Chain Operations
+
+  otif_by_region:
+    kind: breakdown
+    label: OTIF by region
+    metric: otif_rate
+    by: region
+    default_period: last_quarter
+    description: >-
+      OTIF for each region in a period (default: the last complete quarter), at the 95% in-full
+      tolerance and at 80%, 85% and 90%, because strict in-full is near zero (no order line is
+      ever delivered in full). Each region shows its order count. Dated by order date.
+    owner: Head of Supply Chain Operations
+
+  excursions_by_month:
+    kind: breakdown
+    label: Excursions per 100 chilled deliveries by month
+    metric: excursions_per_100_chilled
+    by: month
+    default_period: all_time
+    description: >-
+      Temperature excursions per 100 chilled deliveries for each month (dispatch month), with
+      chilled deliveries per month. Indicative only: the excursion flag disagrees with recorded
+      temperatures and fires at about 3% on every load type.
+    owner: Head of Supply Chain Operations
+
+  returns_by_category_reason:
+    kind: sql
+    label: Returns by category and leading reason
+    sql: returns_by_category_reason.sql
+    default_period: all_time
+    description: >-
+      Credit notes per product category in a period (by return date), ranked by count, with the
+      leading return reason code and its share in each category. Credited values are shown but
+      flagged: they are implausibly low against the goods returned and half the notes are
+      rejected or pending, so rank and compare by count, not value.
+    caveat:
+      text: >-
+        Credited values are not reliable: about a tenth of the goods returned at order price,
+        with half the credit notes rejected or pending, and the two return sources disagree.
+      findings: [F-21, F-40]
+    owner: Head of Supply Chain Operations
+
+  routes_late:
+    kind: sql
+    label: Routes with late deliveries
+    sql: routes_late.sql
+    default_period: all_time
+    params:
+      threshold_min: {type: int, default: 120, min: 1, max: 1440}
+      share: {type: float, default: 0.10, min: 0.01, max: 1.0}
+    description: >-
+      For each route, the share of deliveries more than threshold_min minutes late (default 120)
+      in a period (by dispatch date), and which routes exceed share (default 10%). When every
+      route exceeds it, says so instead of giving a worst list: lateness is network-wide then.
+      Only routes with 5+ deliveries are compared.
+    owner: Head of Supply Chain Operations
+
+  discontinued_after_date:
+    kind: sql
+    label: Discontinued SKUs ordered after discontinuation
+    sql: discontinued_after_date.sql
+    default_period: all_time
+    params:
+      n: {type: int, default: 10, min: 1, max: 50}
+    description: >-
+      Outlets that ordered a SKU after its discontinuation date in a period (by order date): how
+      many outlets, order lines and SKUs, how many of those lines were delivered, and the outlets
+      with the most such lines. When nearly every outlet appears, the product master's
+      discontinuation dates are the likelier error.
+    owner: Head of Supply Chain Operations
