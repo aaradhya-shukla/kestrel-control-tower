@@ -27,6 +27,10 @@ Docker layer cache, 8 s when layers are cached (base images already pulled; see
 `docs/time-log.md`). The app copies the database and builds its store (about 2 s) before it
 starts serving.
 
+**Ports.** The app is published on host port 8000 and the partner API on 8088. If either is
+taken, set `APP_PORT` / `PARTNER_API_PORT` in `.env` (e.g. `APP_PORT=8010`) and use that port in
+the URLs. Inside Compose the app always reaches the partner API at `partner-api:8088`.
+
 ## Where the pack goes
 
 `PACK_PATH` is the pack's root folder, the one containing `data/kestrel_ops.db` and
@@ -72,7 +76,7 @@ in `.env` override it.
 Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself) and `make`.
 
 ```bash
-make dev     # build the store from PACK_PATH (in .env), then serve on :8000 with reload
+make dev     # build the store from PACK_PATH (in .env), then serve on :8000 (APP_PORT) with reload
 make build   # build only
 make test    # ruff + unit + golden (+ real-data checks when a built store exists)
 ```

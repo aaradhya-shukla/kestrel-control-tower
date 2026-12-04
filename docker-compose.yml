@@ -9,7 +9,7 @@ services:
         source: *pack
         target: /pack
         read_only: true
-    ports: ["8088:8088"]
+    ports: ["${PARTNER_API_PORT:-8088}:8088"]  # host port from .env
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8088/v1/health', timeout=3)"]
       interval: 10s
@@ -34,7 +34,7 @@ services:
         target: /pack
         read_only: true
       - app-data:/data
-    ports: ["8000:8000"]
+    ports: ["${APP_PORT:-8000}:8000"]  # host port from .env
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
       interval: 10s

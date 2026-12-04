@@ -7,7 +7,7 @@ BACKEND := backend
 .PHONY: dev test build lint
 
 dev:  ## build the store, then serve the API with reload on :8000
-	cd $(BACKEND) && uv run kestrel serve --reload
+	cd $(BACKEND) && uv run kestrel serve --reload --port $(or $(APP_PORT),8000)
 
 build:  ## copy the ops DB from PACK_PATH and build the DuckDB store
 	cd $(BACKEND) && uv run kestrel build
