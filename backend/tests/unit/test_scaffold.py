@@ -6,6 +6,5 @@ def test_app_imports():
     assert app.title == "Kestrel Control Tower"
 
 
-def test_cli_commands_are_stubbed():
-    assert main(["build"]) == 2
+def test_freight_ingest_is_stubbed():
     assert main(["ingest", "freight"]) == 2

@@ -1,7 +1,10 @@
-"""`kestrel build` and `kestrel ingest freight`. Commands are filled in during Step 1 and Step 4."""
+"""`kestrel build` and `kestrel ingest freight`."""
 
 import argparse
 import sys
+
+from app.core.config import get_settings
+from pipeline.build import BuildError, build
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -12,7 +15,17 @@ def main(argv: list[str] | None = None) -> int:
     ingest.add_argument("source", choices=["freight"])
     args = parser.parse_args(argv)
 
-    print(f"kestrel {args.command}: not implemented yet", file=sys.stderr)
+    settings = get_settings()
+    if args.command == "build":
+        try:
+            result = build(settings.pack_path, settings.data_dir)
+        except BuildError as e:
+            print(f"kestrel build: {e}", file=sys.stderr)
+            return 1
+        print(f"built {result.path} ({result.raw_rows:,} raw rows) in {result.seconds:.1f}s")
+        return 0
+
+    print(f"kestrel ingest {args.source}: not implemented yet", file=sys.stderr)
     return 2
 
 
