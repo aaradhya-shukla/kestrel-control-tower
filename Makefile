@@ -1,0 +1,19 @@
+# Non-Docker path. `docker compose up` is the documented one-command start.
+-include .env
+export
+
+BACKEND := backend
+
+.PHONY: dev test build lint
+
+dev:  ## run the API locally with reload on :8000
+	cd $(BACKEND) && uv run uvicorn app.main:app --reload --port 8000
+
+build:  ## copy the ops DB from PACK_PATH and build the DuckDB store
+	cd $(BACKEND) && uv run kestrel build
+
+lint:
+	cd $(BACKEND) && uv run ruff check . && uv run ruff format --check .
+
+test: lint  ## ruff + unit + golden (+ realdata when the DB is present)
+	cd $(BACKEND) && uv run pytest

@@ -1,0 +1,25 @@
+# Secrets
+.env
+
+# Data: never commit the client DB or built stores
+*.db
+*.sqlite
+*.duckdb
+*.duckdb.wal
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
