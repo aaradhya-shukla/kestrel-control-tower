@@ -32,6 +32,7 @@ class Finding:
     handling: str
     major: bool = False
     count_text: str = "{count:,} of {out_of:,}"  # the panel's Count column
+    empty: str | None = None  # summary when there is nothing to count yet (out_of == 0)
 
 
 FINDINGS = [
@@ -210,6 +211,34 @@ FINDINGS = [
         major=True,
     ),
     Finding(
+        "new",
+        "Carriers billing outside their service regions",
+        """SELECT count(*) FILTER (WHERE NOT list_contains(c.regions, g.region_name)) AS count,
+                  count(*) AS out_of,
+                  count(DISTINCT i.carrier_id) FILTER (
+                      WHERE NOT list_contains(c.regions, g.region_name)) AS carriers
+           FROM clean.freight_invoices i
+           JOIN clean.carriers c USING (carrier_id)
+           JOIN clean.warehouses w ON w.warehouse_id = i.warehouse_id
+           JOIN clean.regions g ON g.region_id = w.region_id""",
+        "{count:,} of {out_of:,} freight invoices come from a carrier that does not serve the "
+        "region of the warehouse it shipped from (carriers involved: {carriers})",
+        "Flagged for billing review; the invoices still count in freight cost per case.",
+        empty="Freight not loaded yet: counted once invoices are ingested.",
+    ),
+    Finding(
+        "new",
+        "Temperature-controlled loads billed by carriers without reefer trucks",
+        """SELECT count(*) FILTER (WHERE NOT c.reefer_capable) AS count, count(*) AS out_of
+           FROM clean.freight_invoices i JOIN clean.carriers c USING (carrier_id)
+           WHERE i.temperature_controlled""",
+        "{count:,} of {out_of:,} temperature-controlled loads were billed by a carrier with no "
+        "reefer capability",
+        "Flagged for billing review: either the load was not cold-chain or the carrier could not "
+        "have kept it cold.",
+        empty="Freight not loaded yet: counted once invoices are ingested.",
+    ),
+    Finding(
         "F-04",
         "Order quantities booked in mixed units",
         "SELECT count(*) FILTER (WHERE qty_uom = 'EACH'), count(*) FROM clean.order_lines",
@@ -324,8 +353,12 @@ def findings(con: duckdb.DuckDBPyConnection) -> list[dict]:
                 "major": f.major,
                 "count": values["count"],
                 "out_of": values["out_of"],
-                "summary": f.summary.format(**shown),
-                "count_text": f.count_text.format(**shown),
+                "summary": f.empty
+                if f.empty and not values["out_of"]
+                else f.summary.format(**shown),
+                "count_text": "n/a"
+                if f.empty and not values["out_of"]
+                else f.count_text.format(**shown),
                 "handling": f.handling,
             }
         )
