@@ -11,11 +11,13 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app.core.errors import InvalidRequest
+
 AS_OF = date(2026, 6, 30)
 DATA_START = date(2025, 1, 1)
 
 
-class PeriodError(ValueError):
+class PeriodError(InvalidRequest):
     pass
 
 

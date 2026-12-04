@@ -1,0 +1,103 @@
+# Governed metric definitions. One entry per metric, one SQL template per entry (sql/<name>.sql).
+# `description` is the text the ask-anything LLM sees as the tool description: keep it exact.
+#
+# Template contract: each template returns one row per fact (order line, order or delivery) with
+#   period_date, order_id, order_status, region_id, warehouse_id, route_id, outlet_id, channel,
+#   [category], num, den
+# metric_service filters by period and scope, groups by one breakdown and divides Σnum by Σden.
+
+metrics:
+  fill_rate_cases:
+    label: Fill rate (cases)
+    headline: true
+    description: >-
+      Headline fill rate: delivered cases divided by ordered cases, with every order line
+      converted to cases first. Order set: DELIVERED and PARTIAL orders plus orders cancelled
+      for no stock (counted as zero delivered); open orders, other cancellations and test
+      outlets are excluded. Dated by order date.
+    unit: percent
+    precision: 1
+    date_basis: order_date
+    grain: order line
+    count_noun: orders
+    breakdowns: [region, warehouse, route, outlet, channel, category, order_status, week, month, quarter]
+    owner: Head of Supply Chain Operations
+
+  fill_rate_eaches:
+    label: Fill rate (eaches)
+    description: >-
+      Fill rate in consumer units: delivered eaches divided by ordered eaches, every order line
+      converted to eaches first. Same order set and dates as the case fill rate. This is how
+      modern-trade customers measure us, so it sits beside the headline case figure.
+    unit: percent
+    precision: 1
+    date_basis: order_date
+    grain: order line
+    count_noun: orders
+    breakdowns: [region, warehouse, route, outlet, channel, category, order_status, week, month, quarter]
+    owner: Head of Supply Chain Operations
+
+  on_time_rate:
+    label: On-time delivery
+    description: >-
+      Share of deliveries arriving no more than the on-time window (default 60 minutes) after
+      plan, measured with the recorded delay in minutes (arrival timestamps are unreliable and
+      are not used). Dated by dispatch date.
+    unit: percent
+    precision: 1
+    date_basis: dispatch_date
+    grain: delivery
+    count_noun: deliveries
+    params:
+      on_time_minutes: {type: int, default: 60, min: 0, max: 1440}
+    breakdowns: [region, warehouse, route, outlet, channel, order_status, week, month, quarter]
+    owner: Head of Supply Chain Operations
+
+  in_full_rate:
+    label: In full
+    description: >-
+      Share of orders whose case fill reaches the tolerance (default 95%, a fill exactly at the
+      tolerance passes). Orders cancelled for no stock count as failures. Same order set as
+      fill rate; dated by order date.
+    unit: percent
+    precision: 1
+    date_basis: order_date
+    grain: order
+    count_noun: orders
+    params:
+      tolerance: {type: float, default: 0.95, min: 0.5, max: 1.0}
+    breakdowns: [region, warehouse, route, outlet, channel, order_status, week, month, quarter]
+    owner: Head of Supply Chain Operations
+
+  otif_rate:
+    label: OTIF
+    description: >-
+      On time in full: share of orders delivered both within the on-time window (default 60
+      minutes late) and with case fill at or above the tolerance (default 95%). Orders cancelled
+      for no stock fail. Dated by order date, because the order decides the period. A
+      sensitivity table shows OTIF at 80%, 85%, 90% and 95% tolerance.
+    unit: percent
+    precision: 1
+    date_basis: order_date
+    grain: order
+    count_noun: orders
+    params:
+      tolerance: {type: float, default: 0.95, min: 0.5, max: 1.0}
+      on_time_minutes: {type: int, default: 60, min: 0, max: 1440}
+    sensitivity: {param: tolerance, values: [0.80, 0.85, 0.90, 0.95]}
+    breakdowns: [region, warehouse, route, outlet, channel, order_status, week, month, quarter]
+    owner: Head of Supply Chain Operations
+
+  excursions_per_100_chilled:
+    label: Temperature excursions per 100 chilled deliveries
+    description: >-
+      Temperature excursions per 100 deliveries that carry at least one chilled SKU (dairy or
+      frozen). Only chilled deliveries are counted, in both the excursions and the deliveries.
+      Dated by dispatch date; usually viewed by month.
+    unit: per_100
+    precision: 2
+    date_basis: dispatch_date
+    grain: delivery
+    count_noun: deliveries
+    breakdowns: [region, warehouse, route, outlet, channel, week, month, quarter]
+    owner: Head of Supply Chain Operations

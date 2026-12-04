@@ -1,0 +1,138 @@
+"""Load and validate registry.yaml. No compiler: metadata plus one SQL template per metric."""
+
+from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
+
+import yaml
+
+METRICS_DIR = Path(__file__).parent
+UNITS = ("percent", "per_100")
+
+
+@dataclass(frozen=True)
+class Dimension:
+    """A breakdown. `column` is an expression over the template's columns; `labels` maps keys to
+    display names; `filter_by` lists the lookup columns a filter value may match."""
+
+    column: str
+    labels: str | None = None
+    filter_table: str | None = None
+    filter_by: tuple[str, ...] = ()
+    time: bool = False
+
+
+_FISCAL_QUARTER = (
+    "printf('Q%d FY%02d', (month(period_date) + 8) % 12 // 3 + 1, "
+    "(year(period_date) + CASE WHEN month(period_date) >= 4 THEN 1 ELSE 0 END) % 100)"
+)
+
+DIMENSIONS: dict[str, Dimension] = {
+    "region": Dimension(
+        "region_id",
+        "SELECT region_id AS key, region_name AS label FROM clean.regions",
+        "clean.regions",
+        ("region_id", "region_code", "region_name"),
+    ),
+    "warehouse": Dimension(
+        "warehouse_id",
+        "SELECT warehouse_id AS key, warehouse_code || ' ' || warehouse_name AS label "
+        "FROM clean.warehouses",
+        "clean.warehouses",
+        ("warehouse_id", "warehouse_code"),
+    ),
+    "route": Dimension(
+        "route_id",
+        "SELECT route_id AS key, route_code AS label FROM clean.routes",
+        "clean.routes",
+        ("route_id", "route_code"),
+    ),
+    "outlet": Dimension(
+        "outlet_id",
+        "SELECT outlet_id AS key, outlet_code || ' ' || outlet_name AS label FROM clean.outlets",
+        "clean.outlets",
+        ("outlet_id", "outlet_code"),
+    ),
+    "channel": Dimension("channel", filter_table="clean.orders", filter_by=("channel",)),
+    "category": Dimension("category", filter_table="clean.products", filter_by=("category",)),
+    "order_status": Dimension("order_status"),
+    "week": Dimension("CAST(date_trunc('week', period_date) AS DATE)", time=True),
+    "month": Dimension("strftime(period_date, '%Y-%m')", time=True),
+    "quarter": Dimension(_FISCAL_QUARTER, time=True),
+}
+
+FILTERABLE = ("region", "warehouse", "route", "outlet", "channel", "category")
+
+
+@dataclass(frozen=True)
+class Param:
+    type: type
+    default: float
+    min: float
+    max: float
+
+
+@dataclass(frozen=True)
+class Metric:
+    name: str
+    label: str
+    description: str
+    unit: str
+    precision: int
+    date_basis: str
+    grain: str
+    count_noun: str
+    breakdowns: tuple[str, ...]
+    owner: str
+    sql: str
+    params: dict[str, Param] = field(default_factory=dict)
+    sensitivity: dict | None = None
+    headline: bool = False
+
+    @property
+    def filters(self) -> tuple[str, ...]:
+        return tuple(d for d in FILTERABLE if d in self.breakdowns)
+
+
+def _metric(name: str, spec: dict) -> Metric:
+    sql_path = METRICS_DIR / "sql" / f"{name}.sql"
+    if not sql_path.is_file():
+        raise ValueError(f"registry: {name} has no template at {sql_path}")
+    if spec["unit"] not in UNITS:
+        raise ValueError(f"registry: {name} has unknown unit {spec['unit']!r}")
+    unknown = set(spec["breakdowns"]) - DIMENSIONS.keys()
+    if unknown:
+        raise ValueError(f"registry: {name} has unknown breakdowns {sorted(unknown)}")
+    params = {
+        p: Param({"int": int, "float": float}[v["type"]], v["default"], v["min"], v["max"])
+        for p, v in (spec.get("params") or {}).items()
+    }
+    sensitivity = spec.get("sensitivity")
+    if sensitivity and sensitivity["param"] not in params:
+        raise ValueError(f"registry: {name} sensitivity on undeclared param")
+    sql = sql_path.read_text().strip().rstrip(";")
+    for p in params:
+        if f"${p}" not in sql:
+            raise ValueError(f"registry: {name} declares {p} but its template never uses it")
+    return Metric(
+        name=name,
+        label=spec["label"],
+        description=" ".join(spec["description"].split()),
+        unit=spec["unit"],
+        precision=spec["precision"],
+        date_basis=spec["date_basis"],
+        grain=spec["grain"],
+        count_noun=spec["count_noun"],
+        breakdowns=tuple(spec["breakdowns"]),
+        owner=spec["owner"],
+        sql=sql,
+        params=params,
+        sensitivity=sensitivity,
+        headline=spec.get("headline", False),
+    )
+
+
+@cache
+def load_registry() -> dict[str, Metric]:
+    spec = yaml.safe_load((METRICS_DIR / "registry.yaml").read_text())
+    return {name: _metric(name, m) for name, m in spec["metrics"].items()}
