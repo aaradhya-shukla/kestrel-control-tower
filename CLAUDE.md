@@ -159,8 +159,10 @@ Exclude `OPEN` orders, all other cancellations, and test outlets.
 Breakdowns: region, warehouse, route, outlet, channel, category, week, month, quarter.
 
 **Governed analyses (D-23)** cover the sample questions:
-- `lowest_fill_outlets(period, n, min_orders=5)` — rank by rate among outlets with ≥5 orders;
-  exclude closed and deleted outlets for this analysis; show orders and cases short (D-07). (Q1)
+- `lowest_fill_outlets(period, n, min_orders=5)` — rank by rate under the shared ranking rule
+  below; exclude closed and deleted outlets for this analysis (D-07). (Q1)
+- `lowest_fill_warehouses(period, n)` · `lowest_fill_routes(period, n)` — the front page's
+  worst-first lists, under the same rule.
 - `otif_by_region(period)` (Q2) · `excursions_by_month` (Q4)
 - `returns_by_category_reason(period)` — credit-note **counts** and leading reason per category;
   values shown with a data-quality caveat (Q3)
@@ -170,10 +172,16 @@ Breakdowns: region, warehouse, route, outlet, channel, category, week, month, qu
 - `discontinued_after_date()` — outlets ordering a SKU after its `discontinued_date` (Q8)
 - Q6 (price) → honest "not built yet; first add-back" answer.
 
-**Rankings (D-07):** keep the rule to what can be defended. Every ranking shows each entity's
-order count (and cases short) beside its rate, plus a fixed note that small entities vary a lot
-from sample size alone. When **every** entity breaches a threshold (as all routes do in Q5), say
-so explicitly instead of presenting a "worst" list. Do not invent a statistical separation test.
+**Rankings (D-07):** keep the rule to what can be defended. One shared rule for **every**
+worst-first ranking (outlets, warehouses, routes): rank only entities with **≥5 orders** in the
+period (min_orders=5), so a 2-order route with one no-stock cancellation cannot top a list.
+Every ranking shows each entity's order count (and cases short) beside its rate; says "ranked
+among N of M <entities> with 5+ orders in this period"; shows the view's average for the period
+beside the list; adds "choose a longer period for a meaningful ranking" when fewer than 5
+entities qualify, and says so plainly when none do; and carries a fixed note that small entities
+vary a lot from sample size alone. When **every** entity breaches a threshold (as all routes do
+in Q5), say so explicitly instead of presenting a "worst" list. Do not invent a statistical
+separation test.
 
 **explain_change(metric, scope, period) (D-24):** compare the period with the previous one.
 The noise floor is **2 × the sample standard deviation of that metric's weekly values for that
