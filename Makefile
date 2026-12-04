@@ -4,7 +4,7 @@ export
 
 BACKEND := backend
 
-.PHONY: dev test build lint
+.PHONY: dev test build lint frontend
 
 dev:  ## build the store, then serve the API with reload on :8000
 	cd $(BACKEND) && uv run kestrel serve --reload --port $(or $(APP_PORT),8000)
@@ -17,3 +17,6 @@ lint:
 
 test: lint  ## ruff + unit + golden (+ realdata when the DB is present)
 	cd $(BACKEND) && uv run pytest
+
+frontend:  ## install and build the front page (served by make dev from frontend/dist)
+	cd frontend && npm ci && npm run build
