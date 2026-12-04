@@ -115,8 +115,12 @@ kestrel-control-tower/
   `eaches = qty` if `qty_uom='EACH'` else `qty * case_pack_at_order`.
 - **Exclusions (D-03):** test outlets (`outlet_code LIKE 'TST%'`) are excluded everywhere.
   Closed and deleted outlets **stay in totals**, flagged (`is_closed`, `is_deleted` columns).
-- **Personal data (D-20, F-46):** drop `contact_name`, `contact_phone`, `contact_email`,
-  `gst_number` (outlets) and `driver_name` (deliveries) in clean. Nothing downstream may read them.
+- **Personal data (D-20, F-46):** never loaded into the store, not even into raw: the loader
+  does not select `contact_name`, `contact_phone`, `contact_email`, `gst_number` (outlets),
+  `driver_name` (deliveries), `full_name`, `reports_to` (salespeople), `manager_name`
+  (warehouses) or `regional_manager` (regions). The GST number survives only as the
+  `shares_gst_number` flag (another real outlet has the same GST number; test outlets left out),
+  computed at load. A source rename of any of these columns fails the build.
 - **Cities (F-07):** canonical mapping (Bangalore→Bengaluru, New Delhi→Delhi).
 - **On-time (D-05):** use `delay_minutes`. Do **not** use arrival timestamps for on-time;
   they are unreliable (F-02). Still parse them per vendor for the data-quality panel.
