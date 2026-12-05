@@ -92,7 +92,7 @@ def test_ranking_excludes_closed_deleted_and_small_outlets(con):
     ]  # fmt: skip
     assert (r["qualifying"], r["considered"]) == (3, 4)  # O5 has too few orders
     assert r["excluded"] == {"closed_or_deleted": 2}
-    assert r["ranked_among"] == "Ranked among 3 of 4 outlets with 5+ orders in this period"
+    assert r["ranked_among"] == "3 of 4 outlets had 5+ orders in this period"
     assert r["period"]["label"] == "June 2026"
     assert "sample size" in r["note"]
     assert r["message"].startswith("Only 3 outlets have 5+ orders in this period")

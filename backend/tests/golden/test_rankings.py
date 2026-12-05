@@ -66,7 +66,7 @@ def test_route_with_too_few_orders_is_not_ranked(con):
         (1, "R2", 5, "70.0%"),
         (2, "R3", 6, "90.0%"),
     ]
-    assert r["ranked_among"] == "Ranked among 2 of 3 routes with 5+ orders in this period"
+    assert r["ranked_among"] == "2 of 3 routes had 5+ orders in this period"
     assert r["view_average"]["formatted"] == "76.2%"
     assert r["message"].startswith("Only 2 routes have 5+ orders in this period")
     assert r["message"].endswith("choose a longer period for a meaningful ranking.")

@@ -1,4 +1,4 @@
-import { Badge, Group, Stack, Table, Text } from "@mantine/core";
+import { Badge, Group, Stack, Table, Text, Tooltip } from "@mantine/core";
 
 import type { ReactNode } from "react";
 
@@ -68,10 +68,14 @@ export function QuarterTile({ region, refresh }: Omit<View, "period">) {
           <Big>{now.data.total.formatted}</Big>
           <Sub>
             {then.data.total.formatted} in {prior} ·{" "}
-            <Text span fw={600} c={change! < 0 ? "red" : "teal"}>
-              {change! >= 0 ? "+" : "−"}
-              {Math.abs(change!).toFixed(1)} pts
-            </Text>
+            {/* Neutral on purpose: colour only ever means "beyond normal variation", and this
+                change is not tested against a noise floor. */}
+            <Tooltip label="Quarter-on-quarter change. Not tested against a noise floor." withArrow>
+              <Text span fw={600} c="dimmed" className="has-tooltip">
+                {change! >= 0 ? "+" : "−"}
+                {Math.abs(change!).toFixed(1)} pts
+              </Text>
+            </Tooltip>
           </Sub>
           <Sub>
             {now.data.total.count.toLocaleString()} vs {then.data.total.count.toLocaleString()}{" "}
@@ -163,6 +167,11 @@ export function OtifTile(view: View) {
             <Big>{d.total.formatted}</Big>
             <Sub>at 95% in full</Sub>
           </Group>
+          {d.total.value != null && d.total.value < 0.05 && (
+            <Text size="sm" fw={500}>
+              No order line is delivered in full (F-01). Read the tolerance table.
+            </Text>
+          )}
           <Table withRowBorders={false} verticalSpacing={2} fz="sm">
             <Table.Thead>
               <Table.Tr>
@@ -210,9 +219,13 @@ export function ExcursionsTile(view: View) {
         <Stack gap={4}>
           <Big>{d.total.formatted}</Big>
           {d.caveat && (
-            <Text size="xs" c="yellow.9">
-              {d.caveat.text} ({d.caveat.findings.join(", ")})
-            </Text>
+            // one visible line (it changes how to read the number); the full caveat on hover
+            <Tooltip label={d.caveat.text} multiline w={320} withArrow>
+              <Text size="xs" c="yellow.9" className="has-tooltip">
+                Indicative: the flag disagrees with recorded temperatures (
+                {d.caveat.findings.join(", ")})
+              </Text>
+            </Tooltip>
           )}
           <Sub>
             {d.total.count.toLocaleString()} chilled deliveries · {d.period.label}

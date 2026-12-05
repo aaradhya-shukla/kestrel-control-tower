@@ -7,6 +7,8 @@ type Props = {
   title: string;
   /** The governed definition, shown on hover (from the registry via the API). */
   definition?: string;
+  /** Shown above the definition in the same tooltip (e.g. how a regional view is cut). */
+  note?: string;
   /** "Data as of ... · store built ..." */
   freshness?: string;
   error?: ApiError;
@@ -17,12 +19,31 @@ type Props = {
 
 /** A front-page tile. Errors (including 403 out of scope) show their message, never an empty
  *  chart or a blank number. */
-export function Tile({ title, definition, freshness, error, loading, badge, children }: Props) {
+export function Tile({
+  title,
+  definition,
+  note,
+  freshness,
+  error,
+  loading,
+  badge,
+  children,
+}: Props) {
+  const label = note ? (
+    <>
+      <b>{note}</b>
+      <br />
+      <br />
+      {definition ?? "No definition"}
+    </>
+  ) : (
+    (definition ?? "No definition")
+  );
   return (
     <Card withBorder padding="md" radius="md" h="100%">
       <Stack gap="xs" h="100%">
         <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Tooltip label={definition ?? "No definition"} multiline w={340} withArrow>
+          <Tooltip label={label} multiline w={340} withArrow>
             <Text fw={600} style={{ cursor: "help", textDecoration: "underline dotted" }}>
               {title}
             </Text>

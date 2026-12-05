@@ -72,7 +72,7 @@ def test_west_last_week_route_with_two_orders_is_not_ranked(db, west):
     labels = [x["label"] for x in r["rows"]]
     assert "RT0052" not in labels  # 2 orders, one a no-stock cancellation: 13.6%
     assert all(x["orders"] >= 5 for x in r["rows"])
-    assert r["ranked_among"] == "Ranked among 12 of 67 routes with 5+ orders in this period"
+    assert r["ranked_among"] == "12 of 67 routes had 5+ orders in this period"
     assert r["view_average"]["formatted"] == "81.9%"
 
 

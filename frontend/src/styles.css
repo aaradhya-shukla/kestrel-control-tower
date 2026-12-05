@@ -1,0 +1,10 @@
+/* Text with a hover tooltip: a dotted underline and the help cursor, so it reads as
+   "more on hover", not as a link. Anything that changes how to read a number is shown
+   visibly instead of only in a tooltip. */
+.has-tooltip {
+  cursor: help;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}

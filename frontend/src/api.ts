@@ -58,6 +58,7 @@ export type Ranking = {
   params: { n: number; min_orders: number };
   rows: RankingRow[];
   qualifying: number;
+  min_qualifying: number;
   considered: number;
   ranked_among: string;
   excluded: { closed_or_deleted?: number };

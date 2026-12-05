@@ -114,10 +114,11 @@ def run_ranking(
         "params": bound,
         "rows": shown,
         "qualifying": len(qualifying),
+        "min_qualifying": rule.min_qualifying,
         "considered": len(rows),
         "ranked_among": (
-            f"Ranked among {len(qualifying)} of {_count(len(rows), entity)} "
-            f"with {min_orders}+ orders in this period"
+            f"{len(qualifying)} of {_count(len(rows), entity)} had {min_orders}+ orders "
+            "in this period"
         ),
         "excluded": excluded,
         "message": message,

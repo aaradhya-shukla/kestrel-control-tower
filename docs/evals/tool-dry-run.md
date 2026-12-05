@@ -107,8 +107,9 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     }
   ],
   "qualifying": 459,
+  "min_qualifying": 5,
   "considered": 624,
-  "ranked_among": "Ranked among 459 of 624 outlets with 5+ orders in this period",
+  "ranked_among": "459 of 624 outlets had 5+ orders in this period",
   "excluded": {
     "closed_or_deleted": 96
   },
@@ -382,7 +383,7 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     {
       "category": "Bakery",
       "notes": 1867,
-      "credited_inr": 1241139.9200000002,
+      "credited_inr": 1241139.92,
       "rejected": 459,
       "pending": 450,
       "reasons": [
@@ -482,7 +483,7 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     {
       "category": "Beverages",
       "notes": 1653,
-      "credited_inr": 1089973.6900000002,
+      "credited_inr": 1089973.69,
       "rejected": 444,
       "pending": 402,
       "reasons": [
@@ -532,7 +533,7 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     {
       "category": "Frozen",
       "notes": 1602,
-      "credited_inr": 1193860.98,
+      "credited_inr": 1193860.9799999997,
       "rejected": 436,
       "pending": 403,
       "reasons": [
