@@ -193,3 +193,60 @@ def test_explain_route_scoped_and_refuses_unknown_region(client):
     assert r.status_code == 400  # the fixture has no South orders in the week before
     assert r.json()["message"] == "Fill rate (cases) has no data in one of the two periods in South"
     assert client.get("/explain", params={"region": "Antarctica"}).status_code == 400
+
+
+# Unknown query parameters are refused with a 400, never silently ignored (final review).
+
+
+def test_explain_with_unknown_filter_region_is_400_not_souths_numbers(client):
+    r = client.get("/explain", params={"region": "South", "filter_region": "West"})
+    assert r.status_code == 400
+    body = r.json()
+    assert body["error"] == "invalid_request"
+    assert body["message"].startswith("/explain does not take ['filter_region']")
+    assert body["as_of"] == "2026-06-30"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("get", "/health", None),
+        ("get", "/metrics", None),
+        ("get", "/metrics/fill_rate_cases", None),
+        ("get", "/metrics/otif_rate/sensitivity", None),
+        ("get", "/explain", None),
+        ("get", "/data-quality", None),
+        ("get", "/ask/transcripts", None),
+        ("post", "/ask", {"question": "fill rate?"}),
+    ],
+)
+def test_every_route_rejects_unknown_query_params(client, method, path, body):
+    kwargs = {"params": {"regoin": "West"}}
+    if body is not None:
+        kwargs["json"] = body
+    r = getattr(client, method)(path, **kwargs)
+    assert r.status_code == 400, r.text
+    assert "['regoin']" in r.json()["message"]
+
+
+def test_analysis_typo_param_rejected_by_registry(client):
+    r = client.get("/analyses/lowest_fill_outlets", params={"min_order": 3})
+    assert r.status_code == 400
+    assert "min_order" in r.json()["message"]
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/metrics/fill_rate_cases", {"breakdown": "region"}),
+        (
+            "/metrics/fill_rate_cases",
+            {"region": "South", "period": "weeks:13", "breakdown": "week"},
+        ),
+        ("/metrics/otif_rate/sensitivity", {"region": "South", "period": "all_time"}),
+        ("/metrics/on_time_rate", {"on_time_minutes": 30, "warehouse": "WH01"}),
+        ("/analyses/lowest_fill_routes", {"region": "South", "period": "all_time", "n": 5}),
+    ],
+)
+def test_declared_params_still_accepted(client, path, params):
+    assert client.get(path, params=params).status_code == 200

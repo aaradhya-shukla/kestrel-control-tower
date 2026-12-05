@@ -1,17 +1,18 @@
 """FastAPI app. Every response, including errors, carries the as-of date."""
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import analyses, ask, data_quality, explain, health, metrics
+from app.api.strict import reject_unknown_query_params
 from app.core.config import REPO_ROOT
 from app.core.db import StoreNotReady, current_dates
 from app.core.errors import InvalidRequest, OutOfScope
 from app.llm.client import LLMNotConfigured, LLMUnavailable
 
-app = FastAPI(title="Kestrel Control Tower")
+app = FastAPI(title="Kestrel Control Tower", dependencies=[Depends(reject_unknown_query_params)])
 app.include_router(health.router)
 app.include_router(metrics.router)
 app.include_router(data_quality.router)
