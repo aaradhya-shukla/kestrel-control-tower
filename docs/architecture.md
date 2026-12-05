@@ -105,6 +105,7 @@ view. `/data-quality` and freight are national.
 One `docker compose up`: the partner API (pinned to the app's dependency versions) and the app
 (FastAPI serving the API and the built React front end). `/health` reports the live store, build
 time, data window, data-through dates, ingest runs and why freight or the LLM is not available.
+Operating it: [runbook.md](runbook.md).
 
 ## Production target
 
