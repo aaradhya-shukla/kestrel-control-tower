@@ -61,7 +61,9 @@ def test_carrier_outside_its_service_regions(panel):
 
 def test_cold_load_billed_by_a_carrier_without_reefer(panel):
     f = panel[TITLES["reefer"]]
-    assert (f["count"], f["out_of"], f["count_text"]) == (1, 2, "1 of 2")
+    assert (f["count"], f["out_of"]) == (1, 2)
+    assert f["summary"].startswith("1 of 2 temperature-controlled loads")
+    assert (f["id"], f["group"]) == ("F-48", "money")
 
 
 def test_before_any_ingest_says_not_loaded(built):
@@ -70,4 +72,4 @@ def test_before_any_ingest_says_not_loaded(built):
         assert (
             panel[title]["summary"] == "Freight not loaded yet: counted once invoices are ingested."
         )
-        assert panel[title]["count_text"] == "n/a"
+        assert (panel[title]["count"], panel[title]["out_of"]) == (0, 0)

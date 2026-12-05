@@ -9,7 +9,7 @@ from app.services.data_quality import findings
 
 @pytest.fixture(scope="module")
 def panel(db):
-    return {f["id"]: f for f in findings(db) if f["major"]}
+    return {f["id"]: f for f in findings(db)}
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,11 @@
 
 What the data does, verified against `kestrel_ops.db` (as of 2026-06-30). IDs refer to the
 decision tracker; "new" marks something found while building; KP-numbers are the client's
-issue log. The `/data-quality` panel recomputes these from the data on every request.
+issue log. F-47 to F-53 are findings found while building that are on the panel, numbered from
+the next free F-number (to add to the tracker); rows still marked "new" are not on the panel.
+The `/data-quality` panel recomputes its findings from the data on every request and groups
+them by impact: money at stake, affects numbers on this page, blocks metrics not shown, and
+handled in cleaning, each with what we did.
 
 ## Major findings (front-page panel)
 
@@ -37,14 +41,14 @@ differences are the 3 test outlets: the tracker figures match the raw tables exa
 | KP-2377 | Test outlets in production. | 3 outlets `TST00001–3`, 260 orders. | Excluded everywhere (D-03). |
 | KP-2402 | Return quantity sign is inconsistent. | Raw: 900 of 14,000 credit-note lines negative; clean: 870 of 13,686. | `abs()` then unit conversion; `return_qty_was_negative` kept. |
 | KP-2301 | Order header value does not reconcile (issue log). | Gross reconciles to lines on every order (0 differ by >₹1). The mismatch is in **net** value for PARTNER_API: see F-09. | Ticket can be re-pointed to F-09. |
-| new | Every warehouse serves every region. | On 78% of orders the warehouse's and route's `region_id` differ from the order's; each warehouse ships to all 5 regions in similar volumes. Outlet region equals order region on 100%. | Region = order region (D-04). Scope refuses other-region region/outlet filters but allows warehouse/route filters, which only narrow the scoped region's orders. |
+| F-51 | Every warehouse serves every region. | On 78% of orders the warehouse's and route's `region_id` differ from the order's; each warehouse ships to all 5 regions in similar volumes. Outlet region equals order region on 100%. | Region = order region (D-04). Scope refuses other-region region/outlet filters but allows warehouse/route filters, which only narrow the scoped region's orders. |
 | new | "Carries a chilled SKU" depends on what was delivered. | A chilled line with `delivered_qty > 0` gives 3.12 per 100; any chilled line on the order gives 3.13; counting every flag over chilled deliveries gives 4.01. | Delivered basis (a truck only carries what was delivered), both numerator and denominator chilled-only. |
 | new | Deliveries dispatched after the as-of date. | 270 dispatched 1–3 July 2026 for orders placed by 30 June. Returns run to 29 July 2026. | Periods end at 30 June on each metric's date basis: excluded from on-time and excursions, counted in OTIF. |
 | new | The brief's on-time figure includes test outlets. | Raw: 72.75% (≈72.8). Clean, dispatched ≤ as-of: 72.74%. | 72.74% is the governed number. |
-| new | Returns against lines that delivered nothing. | 1,267 of 13,686 credit-note lines. | Caveat on return values. |
-| new | Credit-note `approval_date` never populated. | 0 of 13,686. | Approval timing not reported. |
-| new | Discontinued SKUs ordered after their discontinuation date — by every outlet. | All 721 outlets that ordered ordered at least one of the 24 discontinued SKUs after its `discontinued_date`: 14,095 lines, up to 374 days after the date, and 12,555 of those lines were delivered (a discontinued SKU cannot be delivered). | The product master's discontinuation dates are the likelier error, not 721 outlets: `discontinued_after_date` reports the counts with that caveat rather than a list of offending outlets (Q8). |
-| new | `orders.created_at` has one format per source system. | ERP_WEB `dd/mm/yyyy hh:mm`, PARTNER_API ISO with `Z`, SFA_MOBILE `yyyy-mm-dd hh:mm:ss`. | Not used; periods use `order_date`. |
+| F-49 | Returns against lines that delivered nothing. | 1,267 of 13,686 credit-note lines. | Caveat on return values. |
+| F-50 | Credit-note `approval_date` never populated. | 0 of 13,686. | Approval timing not reported. |
+| F-52 | Discontinued SKUs ordered after their discontinuation date — by every outlet. | All 721 outlets that ordered ordered at least one of the 24 discontinued SKUs after its `discontinued_date`: 14,095 lines, up to 374 days after the date, and 12,555 of those lines were delivered (a discontinued SKU cannot be delivered). | The product master's discontinuation dates are the likelier error, not 721 outlets: `discontinued_after_date` reports the counts with that caveat rather than a list of offending outlets (Q8). |
+| F-53 | `orders.created_at` has one format per source system. | ERP_WEB `dd/mm/yyyy hh:mm`, PARTNER_API ISO with `Z`, SFA_MOBILE `yyyy-mm-dd hh:mm:ss`. | Not used; periods use `order_date`. |
 | new | Referential integrity holds. | No orphan orders, lines, deliveries or returns; every return joins to its order line with the same UOM, product and order. | Returns use the line's `case_pack_at_order`. |
 
 ## Freight (partner billing API, full ingest 2026-12-05)
@@ -54,8 +58,8 @@ Observed after a full walk; reported, not pinned (the brief gives no expected va
 | ID | Finding | Evidence | Handling |
 |---|---|---|---|
 | new | Invoice statuses. | 41,500 invoices, each once: PAID 24,985 (60.2%), DISPUTED 8,252 (19.9%), PENDING 8,263 (19.9%). | Disputed invoices are included in cost per case (they are what carriers billed) and their amount and share are shown beside it (D-11). |
-| new | Carriers billing outside their service regions. | 23,791 of 41,500 invoices (57%) come from a carrier whose service regions do not include the region of the warehouse it shipped from; all 5 carriers do it. | On the data-quality panel for billing review; still counted in cost per case. |
-| new | Cold loads billed by carriers without reefer trucks. | 4,896 of 12,389 temperature-controlled loads (40%) were billed by CR-102 or CR-104, which have no reefer capability. | On the data-quality panel for billing review. |
+| F-47 | Carriers billing outside their service regions. | 23,791 of 41,500 invoices (57%) come from a carrier whose service regions do not include the region of the warehouse it shipped from; all 5 carriers do it. | On the data-quality panel for billing review; still counted in cost per case. |
+| F-48 | Cold loads billed by carriers without reefer trucks. | 4,896 of 12,389 temperature-controlled loads (40%) were billed by CR-102 or CR-104, which have no reefer capability. | On the data-quality panel for billing review. |
 | new | Invoices serviced before the data starts. | 133 invoices have a `service_date` in 29–31 Dec 2024, before the first order (1 Jan 2025). | Outside every period (service date as given), so all-time cost per case counts 41,367 invoices. |
 | F-45 | The API filters on invoice date, not service date. | `from`/`to` apply to `invoice_date`; service dates run up to 3 days earlier. | Walk everything, then filter by `service_date`. |
 | new | Freight cannot be split by region. | An invoice names a warehouse and route, not the outlet; every warehouse serves every region. | Freight cost per case is national only; a region view is told so. |

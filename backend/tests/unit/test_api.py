@@ -111,18 +111,31 @@ def test_data_quality_findings_counted_from_db(client):
     body = client.get("/data-quality").json()
     by_id = {f["id"]: f for f in body["findings"]}
     assert (by_id["F-01"]["count"], by_id["F-01"]["out_of"]) == (1, 3)  # line 2 is 10/10
-    assert all(f["summary"] and f["handling"] and f["count_text"] for f in body["findings"])
-    assert by_id["F-01"]["count_text"] == "1 of 3"
-    assert by_id["F-14"]["count_text"].endswith(" codes")
+    assert all(f["summary"] and f["handling"] for f in body["findings"])
+    # the count is in the sentence (there is no separate Count column)
+    assert by_id["F-01"]["summary"].startswith("1 of 3 order lines")
+    count = by_id["F-14"]["count"]
+    assert by_id["F-14"]["summary"].startswith(f"{count} codes, each on")
     assert body["as_of"] == "2026-06-30"
 
 
-def test_data_quality_major_findings_lead_in_panel_order(client):
+def test_data_quality_grouped_by_impact_in_panel_order(client):
     findings = client.get("/data-quality").json()["findings"]
-    major = [f["id"] for f in findings if f["major"]]
-    assert major == ["F-01", "F-02", "F-08", "F-09", "F-15", "F-16", "F-17", "F-21",
-                     "F-37", "F-38", "F-40"]  # fmt: skip
-    assert [f["major"] for f in findings] == sorted((f["major"] for f in findings), reverse=True)
+    groups = [f["group_label"] for f in findings]
+    order = ["Money at stake", "Affects numbers on this page", "Blocks metrics not shown",
+             "Handled in cleaning"]  # fmt: skip
+    assert list(dict.fromkeys(groups)) == order  # each group once, in this order
+    by_group = {g: [f["id"] for f in findings if f["group_label"] == g] for g in order}
+    assert by_group["Money at stake"] == ["F-09", "F-21", "F-47", "F-48"]
+    assert by_group["Affects numbers on this page"] == [
+        "F-01", "F-02", "F-08", "F-15", "F-16", "F-17", "F-51"]  # fmt: skip
+    assert by_group["Blocks metrics not shown"] == ["F-37", "F-38", "F-40", "F-49", "F-50"]
+    assert {"F-04", "F-14", "F-07", "KP-2377"} <= set(by_group["Handled in cleaning"])
+
+
+def test_every_finding_has_a_stable_unique_id(client):
+    ids = [f["id"] for f in client.get("/data-quality").json()["findings"]]
+    assert "new" not in ids and len(ids) == len(set(ids))
 
 
 def test_data_quality_missing_values_render_as_na(client):

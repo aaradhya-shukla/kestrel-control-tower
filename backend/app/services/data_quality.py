@@ -1,7 +1,8 @@
 """Data-quality findings for the front-page panel, counted from the clean store on every request.
 
 Each finding's SQL returns one row; its first two columns are `count` and `out_of`, and the
-summary is formatted from all named columns. `major` findings lead the panel (section 11).
+summary (which always states the count) is formatted from all named columns. The panel reads as a
+briefing: findings are grouped by impact (GROUPS, in panel order), each with what we did about it.
 Counts exclude test outlets, so several are slightly below figures computed on raw tables;
 docs/data-findings.md records both where they differ.
 """
@@ -9,6 +10,16 @@ docs/data-findings.md records both where they differ.
 from dataclasses import dataclass
 
 import duckdb
+
+# Panel sections, in order: (key, label).
+GROUPS = [
+    ("money", "Money at stake"),
+    ("page", "Affects numbers on this page"),
+    ("blocked", "Blocks metrics not shown"),
+    ("cleaning", "Handled in cleaning"),
+]
+_ORDER = {key: i for i, (key, _) in enumerate(GROUPS)}
+_LABEL = dict(GROUPS)
 
 # Deliveries with what they actually carried (a line with delivered_qty > 0) and route type.
 _LOADS = """
@@ -30,8 +41,7 @@ class Finding:
     sql: str
     summary: str
     handling: str
-    major: bool = False
-    count_text: str = "{count:,} of {out_of:,}"  # the panel's Count column
+    group: str  # one of GROUPS: where the finding sits in the panel
     empty: str | None = None  # summary when there is nothing to count yet (out_of == 0)
 
 
@@ -48,7 +58,7 @@ FINDINGS = [
         "{in_full_pct:.1f}%",
         "OTIF is shown at 80/85/90/95% tolerance instead of one near-zero number. Order status "
         "DELIVERED does not mean delivered in full.",
-        major=True,
+        group="page",
     ),
     Finding(
         "F-02",
@@ -64,7 +74,7 @@ FINDINGS = [
         "disagree with the recorded delay. delay_minutes agrees with the failure codes "
         "({delay_code_mismatch} mismatches)",
         "On-time uses delay_minutes only; timestamps are parsed per vendor for this panel.",
-        major=True,
+        group="page",
     ),
     Finding(
         "F-08",
@@ -79,7 +89,7 @@ FINDINGS = [
         "{count:,} of {out_of:,} orders placed after the outlet closed; deleted outlets placed "
         "{deleted_orders:,} orders, the last on {deleted_last}",
         "Kept in totals and flagged (D-03); excluded from the lowest-fill outlet ranking.",
-        major=True,
+        group="page",
     ),
     Finding(
         "F-09",
@@ -93,7 +103,7 @@ FINDINGS = [
         "{count:,} of {out_of:,} PARTNER_API orders have net = 1.085 × (gross − discount + tax); "
         "₹{excess_cr:.2f} cr overstated",
         "No metric uses order net value. This, not gross vs lines, is the defect behind KP-2301.",
-        major=True,
+        group="money",
     ),
     Finding(
         "F-15",
@@ -111,7 +121,7 @@ FINDINGS = [
         "{frozen_loads:,} frozen loads peak above −10 °C; frozen stock held at "
         "{frozen_store_c:.1f} °C on average",
         "Frozen counts as chilled for excursions. A real frozen band is a master-data fix.",
-        major=True,
+        group="page",
     ),
     Finding(
         "F-16",
@@ -125,7 +135,7 @@ FINDINGS = [
         "{count:,} of {out_of:,} trips peaked above 8 °C without a flag; "
         "{flagged_below_zero} flagged trips stayed below 0 °C",
         "Excursions per 100 uses the flag as recorded; treat it as indicative, not exact.",
-        major=True,
+        group="page",
     ),
     Finding(
         "F-17",
@@ -144,7 +154,7 @@ FINDINGS = [
         "non-reefer {non_reefer:.2f}%; {count:,} of {out_of:,} ambient-only trips flagged",
         "Ambient-only flags are not counted. A flat rate across load types suggests the flag "
         "is not measuring cold-chain risk.",
-        major=True,
+        group="page",
     ),
     Finding(
         "F-21",
@@ -158,7 +168,7 @@ FINDINGS = [
         "₹{credited_cr:.2f} cr credited against ₹{goods_cr:.2f} cr of returned goods at order "
         "price; {count:,} of {out_of:,} credit notes REJECTED and {pending:,} PENDING",
         "Returns are reported as counts; values carry a caveat (D-10).",
-        major=True,
+        group="money",
     ),
     Finding(
         "F-37",
@@ -176,7 +186,7 @@ FINDINGS = [
         "{count:,} of {out_of:,} lines were ordered before a later price change; "
         "{at_today:,} lines are priced at today's list price",
         "Historical order values are unreliable; service metrics use quantities only.",
-        major=True,
+        group="blocked",
     ),
     Finding(
         "F-38",
@@ -193,7 +203,7 @@ FINDINGS = [
         "{bakery:.1f}% of Bakery and {dairy:.1f}% of Dairy batches show more days left than "
         "their whole shelf life ({count:,} of {out_of:,})",
         "Near-expiry is not reported until expiry or shelf-life data is fixed.",
-        major=True,
+        group="blocked",
     ),
     Finding(
         "F-40",
@@ -208,10 +218,10 @@ FINDINGS = [
         "{credit_cases:,.0f} case-equivalents; only {count:,} of {out_of:,} credit-noted orders "
         "appear in both",
         "Returns come from credit notes only; the delivery field is not used.",
-        major=True,
+        group="blocked",
     ),
     Finding(
-        "new",
+        "F-47",
         "Carriers billing outside their service regions",
         """SELECT count(*) FILTER (WHERE NOT list_contains(c.regions, g.region_name)) AS count,
                   count(*) AS out_of,
@@ -224,10 +234,11 @@ FINDINGS = [
         "{count:,} of {out_of:,} freight invoices come from a carrier that does not serve the "
         "region of the warehouse it shipped from (carriers involved: {carriers})",
         "Flagged for billing review; the invoices still count in freight cost per case.",
+        group="money",
         empty="Freight not loaded yet: counted once invoices are ingested.",
     ),
     Finding(
-        "new",
+        "F-48",
         "Temperature-controlled loads billed by carriers without reefer trucks",
         """SELECT count(*) FILTER (WHERE NOT c.reefer_capable) AS count, count(*) AS out_of
            FROM clean.freight_invoices i JOIN clean.carriers c USING (carrier_id)
@@ -236,6 +247,7 @@ FINDINGS = [
         "reefer capability",
         "Flagged for billing review: either the load was not cold-chain or the carrier could not "
         "have kept it cold.",
+        group="money",
         empty="Freight not loaded yet: counted once invoices are ingested.",
     ),
     Finding(
@@ -245,6 +257,7 @@ FINDINGS = [
         "{count:,} of {out_of:,} lines booked in eaches",
         "Every line is converted to cases and eaches before summing. Adding raw quantities "
         "would overstate fill (88.1% instead of 85.9% on delivered orders).",
+        group="cleaning",
     ),
     Finding(
         "F-14",
@@ -253,7 +266,7 @@ FINDINGS = [
                   count(*) FILTER (WHERE short_reason_code IS NOT NULL) FROM clean.order_lines""",
         "{count} codes, each on about a fifth of {out_of:,} short lines with the same average fill",
         "Not used to explain changes in fill rate.",
-        count_text="{count} codes",
+        group="cleaning",
     ),
     Finding(
         "KP-2377",
@@ -262,6 +275,7 @@ FINDINGS = [
         "WHERE outlet_code LIKE 'TST%'",
         "{count:,} of {out_of:,} outlets",
         "Excluded everywhere, with all their orders.",
+        group="cleaning",
     ),
     Finding(
         "KP-2211",
@@ -271,6 +285,7 @@ FINDINGS = [
            FROM clean.outlets""",
         "{count} of {out_of:,} outlets share a GST number with another ({deleted} deleted)",
         "Kept as separate outlets; only the duplicate flag is stored, not the GST number.",
+        group="cleaning",
     ),
     Finding(
         "KP-2402",
@@ -278,32 +293,36 @@ FINDINGS = [
         "SELECT count(*) FILTER (WHERE return_qty_was_negative), count(*) FROM clean.returns",
         "{count:,} of {out_of:,} credit-note lines negative",
         "Absolute quantities are used, converted with the line's case pack.",
+        group="cleaning",
     ),
     Finding(
-        "new",
+        "F-49",
         "Returns against lines that delivered nothing",
         """SELECT count(*) FILTER (WHERE l.delivered_qty = 0), count(*)
            FROM clean.returns r JOIN clean.order_lines l USING (order_line_id)""",
         "{count:,} of {out_of:,} credit-note lines",
         "Return values are shown with a caveat.",
+        group="blocked",
     ),
     Finding(
-        "new",
+        "F-50",
         "Credit-note approval date never populated",
         "SELECT count(*) FILTER (WHERE approval_date IS NULL), count(*) FROM clean.returns",
         "{count:,} of {out_of:,} credit-note lines without an approval date",
         "Approval timing cannot be reported.",
+        group="blocked",
     ),
     Finding(
-        "new",
+        "F-51",
         "Warehouses serve every region",
         """SELECT count(*) FILTER (WHERE w.region_id <> o.region_id), count(*)
            FROM clean.orders o JOIN clean.warehouses w USING (warehouse_id)""",
         "{count:,} of {out_of:,} orders shipped from another region's warehouse",
         "Region is the outlet's region; regional views can still filter by any warehouse.",
+        group="page",
     ),
     Finding(
-        "new",
+        "F-52",
         "Discontinued SKUs ordered after their discontinuation date",
         """SELECT count(*), (SELECT count(*) FROM clean.order_lines)
            FROM clean.order_lines l JOIN clean.orders o USING (order_id)
@@ -312,6 +331,7 @@ FINDINGS = [
              AND o.order_date > CAST(p.discontinued_date AS DATE)""",
         "{count:,} of {out_of:,} order lines",
         "Reported as-is; the product master's dates may be wrong rather than the orders.",
+        group="cleaning",
     ),
     Finding(
         "F-07",
@@ -319,15 +339,16 @@ FINDINGS = [
         "SELECT count(*) FILTER (WHERE raw_city <> city), count(*) FROM clean.outlets",
         "{count:,} of {out_of:,} outlets renamed (Bangalore, New Delhi)",
         "Mapped to Bengaluru and Delhi.",
+        group="cleaning",
     ),
     Finding(
-        "new",
+        "F-53",
         "Order timestamps formatted differently per source system",
         """SELECT count(DISTINCT regexp_replace(created_at, '[0-9]', '9', 'g')),
                   count(DISTINCT source_system) FROM clean.orders""",
         "{count} formats across {out_of} source systems",
         "Order date is used for periods; created_at is not.",
-        count_text="{count} formats",
+        group="cleaning",
     ),
 ]
 
@@ -340,8 +361,9 @@ class _Missing:
 
 
 def findings(con: duckdb.DuckDBPyConnection) -> list[dict]:
+    """Every finding, in panel order: by group, then as listed."""
     out = []
-    for f in FINDINGS:
+    for f in sorted(FINDINGS, key=lambda f: _ORDER[f.group]):
         cur = con.execute(f.sql)
         names = ["count", "out_of"] + [d[0] for d in cur.description[2:]]
         values = dict(zip(names, cur.fetchone(), strict=True))
@@ -350,15 +372,13 @@ def findings(con: duckdb.DuckDBPyConnection) -> list[dict]:
             {
                 "id": f.id,
                 "title": f.title,
-                "major": f.major,
+                "group": f.group,
+                "group_label": _LABEL[f.group],
                 "count": values["count"],
                 "out_of": values["out_of"],
                 "summary": f.empty
                 if f.empty and not values["out_of"]
                 else f.summary.format(**shown),
-                "count_text": "n/a"
-                if f.empty and not values["out_of"]
-                else f.count_text.format(**shown),
                 "handling": f.handling,
             }
         )

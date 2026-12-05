@@ -71,11 +71,14 @@ export type Ranking = {
 export type Finding = {
   id: string;
   title: string;
-  major: boolean;
+  /** Panel section: money | page | blocked | cleaning; group_label is its heading. */
+  group: "money" | "page" | "blocked" | "cleaning";
+  group_label: string;
   count: number;
   out_of: number;
+  /** The finding, with its count. */
   summary: string;
-  count_text: string;
+  /** What we did about it, shown in the panel. */
   handling: string;
 };
 
