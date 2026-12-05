@@ -40,9 +40,12 @@ download time (see `docs/time-log.md`):
 
 The **Ask** tab (`?screen=ask`, or `?screen=ask&q=...` to ask a question from a link) sends the
 question with the current view. The model can only call the governed tools; the server applies
-the view, refuses anything outside it, and blocks any answer whose numbers the tools did not
-return. Each answer shows its status, the numbers that were checked, and every tool call with its
-full output. Questions it cannot answer go to `data/question_log.jsonl`.
+the view and refuses anything outside it. The grounding check blocks an answer containing a
+number that appears in no tool output. It checks only that each number appears somewhere in the
+tool outputs, not that it belongs to the right entity (a warehouse's rate quoted for another
+warehouse would pass), and an answer without numbers is not checked at all. Each answer shows
+its status, the numbers that were checked, and every tool call with its full output. Questions
+it cannot answer go to `data/question_log.jsonl`.
 
 ## The front page
 
@@ -85,8 +88,9 @@ Without it the app still opens; `/health` and the freight tile say
 `freight not loaded: PARTNER_API_KEY not set`. Inside Compose the app reaches the API at
 `http://partner-api:8088`; it never waits for it.
 
-With the key set, the app loads freight in the background after it opens: about 2 minutes for
-all 41,500 invoices (the API rate-limits and fails on purpose; the client waits and retries), then
+With the key set, the app loads freight in the background after it opens, all 41,500 invoices:
+typically about 100 s (105 s measured on a refresh), though one full walk took 946 s and the
+cause was not identified (the API rate-limits and fails on purpose; the client waits and retries), then
 the store is rebuilt and the freight tile fills in without a restart. A failed load resumes from
 where it stopped. To load it by hand outside Docker: `cd backend && uv run kestrel ingest freight`.
 Freight cost per case is national only: invoices name a warehouse, not the outlet's region.
@@ -95,6 +99,10 @@ Freight cost per case is national only: invoices name a warehouse, not the outle
 through the governed tools (model from `ANTHROPIC_MODEL`, default `claude-sonnet-5-5`). Without
 it, the app still opens and the Ask tab explains how to add a key and shows the answers recorded by
 `make evals`; until a run has been recorded it says so plainly.
+
+**Live evals have not been run** (no API key, for cost reasons), so no answer from the real model
+is recorded yet. The eval harness itself is tested in CI with a scripted model; `make evals` is
+the first step once a key exists.
 
 ## API
 
@@ -114,6 +122,7 @@ it, the app still opens and the Ask tab explains how to add a key and shows the 
 region or one of its outlets inside that view returns `403 out of scope: this view is limited
 to South`, never South's numbers. This is a view filter checked by the server (the ask screen's
 LLM cannot change it), not access control. `/data-quality` is national and refuses a `region`.
+Any query parameter a route does not take is refused with a 400 that lists the ones it does.
 
 Every response carries `as_of`: the latest order date in the data (2026-06-30 for the pack),
 derived at build time; `KESTREL_AS_OF` / `KESTREL_DATA_START` in `.env` override it.
@@ -131,8 +140,9 @@ make evals   # ask-anything evals against the real model: needs ANTHROPIC_API_KE
 ```
 
 **Tests.** CI (GitHub Actions) runs ruff and the unit and golden tests on every push, and builds
-both Docker images. The real-data checks (`backend/tests/realdata/`, the expected numbers from
-the brief) need the pack, so they run locally: `make build`, then `make test`. Without a built
+both Docker images. The real-data checks (`backend/tests/realdata/`) pin numbers I derived from
+the data, not numbers given in the brief; they guard against regressions, not prove the
+definitions right. They need the pack, so they run locally: `make build`, then `make test`. Without a built
 store they are skipped, not failed.
 
 For the front page without Docker, build it once with `make frontend` (Node 20+); `make dev`
