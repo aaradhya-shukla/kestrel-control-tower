@@ -7,8 +7,10 @@ Q1 FY27 (Apr-Jun 2026), invoices by service date:
           INV-4  PAID      service date 31 Mar 2026: previous quarter, not counted
     WH02  no invoices
 Delivered cases dispatched in Q1 FY27: WH01 150 (100 + 50), WH02 40.
-WH01: base (10,000 + 5,000) / 150 = 100.00 per case; all-in (11,500 + 5,000) / 150 = 110.00;
-      disputed shown separately: 1 invoice, 3,000.00 all-in (20.00 per case).
+Disputed invoices are included in the rates (they are what carriers billed) and shown beside them:
+WH01: base (10,000 + 5,000 + 2,000) / 150 = 113.33 per case;
+      all-in (11,500 + 5,000 + 3,000) / 150 = 130.00 per case;
+      disputed: 1 invoice, 3,000.00 all-in = 15.4% of WH01's 19,500.00 all-in bill.
 """
 
 import sqlite3
@@ -110,23 +112,26 @@ def test_by_warehouse(con):
     w1 = wh["WH01"]
     assert (w1["invoices"], w1["delivered_cases"]) == (3, 150)
     assert (w1["base_per_case_formatted"], w1["all_in_per_case_formatted"]) == (
-        "₹100.00",
-        "₹110.00",
+        "₹113.33",
+        "₹130.00",
     )
     assert (w1["disputed_invoices"], w1["disputed_all_in_inr"]) == (1, pytest.approx(3000.0))
     assert w1["disputed_all_in_per_case_formatted"] == "₹20.00"
+    assert w1["disputed_share_formatted"] == "15.4%"
     w2 = wh["WH02"]
     assert (w2["invoices"], w2["delivered_cases"], w2["base_per_case_formatted"]) == (
         0,
         40,
         "₹0.00",
     )
+    assert w2["disputed_share_formatted"] == "n/a"  # no bill, no share
 
 
 def test_network_total(con):
     r = run_analysis(con, "freight_cost_per_case", period="Q1 FY27")
-    # (10,000 + 5,000) / (150 + 40) = 78.95; (11,500 + 5,000) / 190 = 86.84
-    assert (r["base_per_case_formatted"], r["all_in_per_case_formatted"]) == ("₹78.95", "₹86.84")
+    # (10,000 + 5,000 + 2,000) / (150 + 40) = 89.47; (11,500 + 5,000 + 3,000) / 190 = 102.63
+    assert (r["base_per_case_formatted"], r["all_in_per_case_formatted"]) == ("₹89.47", "₹102.63")
+    assert r["disputed_share_formatted"] == "15.4%"
     assert (r["invoices"], r["disputed_invoices"]) == (3, 1)
 
 

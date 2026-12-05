@@ -313,6 +313,10 @@ FREIGHT_NATIONAL = (
     "Freight cost per case is national only: carrier invoices name a warehouse and route but not "
     "the outlet's region, and every warehouse serves every region."
 )
+FREIGHT_DISPUTED_NOTE = (
+    "Rates include disputed invoices (what carriers billed); the disputed amount and its share of "
+    "the all-in bill are shown beside them."
+)
 FREIGHT_NOT_LOADED = (
     "Freight invoices have not been loaded yet (they come from the partner billing API via "
     "`kestrel ingest freight`, which needs PARTNER_API_KEY)."
@@ -340,6 +344,7 @@ def _freight_figures(r: dict) -> dict:
     cases = r["delivered_cases"]
     base, all_in = _per_case(r["base_inr"], cases), _per_case(r["all_in_inr"], cases)
     disputed = _per_case(r["disputed_all_in_inr"], cases)
+    share = r["disputed_all_in_inr"] / r["all_in_inr"] if r["all_in_inr"] else None
     return {
         "invoices": r["invoices"],
         "delivered_cases": cases,
@@ -353,6 +358,8 @@ def _freight_figures(r: dict) -> dict:
         "disputed_all_in_inr": r["disputed_all_in_inr"],
         "disputed_all_in_formatted": _lakh(r["disputed_all_in_inr"]),
         "disputed_all_in_per_case_formatted": _rupees(disputed),
+        "disputed_share": share,
+        "disputed_share_formatted": _pct(share),
     }
 
 
@@ -364,7 +371,7 @@ def freight_per_case_by_warehouse(con, analysis, scope, p, bound) -> dict:
         "loaded": True,
         "rows": [{"warehouse": f"{r['warehouse_code']} {r['warehouse_name']}",
                   "warehouse_code": r["warehouse_code"], **_freight_figures(r)} for r in rows],
-        "note": "Disputed invoices are excluded from the per-case rates and shown separately.",
+        "note": FREIGHT_DISPUTED_NOTE,
     }  # fmt: skip
 
 
@@ -372,13 +379,13 @@ def freight_cost_per_case(con, analysis, scope, p, bound) -> dict:
     rows = _freight_rows(con, analysis, scope, p)
     if rows is None:
         return {"loaded": False, "message": FREIGHT_NOT_LOADED}
-    keys = ("invoices", "rated_invoices", "base_inr", "all_in_inr", "disputed_invoices",
+    keys = ("invoices", "base_inr", "all_in_inr", "disputed_invoices",
             "disputed_base_inr", "disputed_all_in_inr", "delivered_cases")  # fmt: skip
     total = {k: sum(r[k] for r in rows) for k in keys}
     return {
         "loaded": True,
         **_freight_figures(total),
-        "note": "Disputed invoices are excluded from the per-case rates and shown separately.",
+        "note": FREIGHT_DISPUTED_NOTE,
     }
 
 

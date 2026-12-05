@@ -14,6 +14,7 @@ type FreightRow = {
   all_in_per_case_formatted: string;
   disputed_invoices: number;
   disputed_all_in_formatted: string;
+  disputed_share_formatted: string;
 };
 
 type Freight = {
@@ -86,7 +87,7 @@ export function FreightTile({
                 <Table.Th ta="right">All-in / case</Table.Th>
                 <Table.Th ta="right">Invoices</Table.Th>
                 <Table.Th ta="right">Cases</Table.Th>
-                <Table.Th ta="right">Disputed</Table.Th>
+                <Table.Th ta="right">Of which disputed</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -98,7 +99,8 @@ export function FreightTile({
                   <Table.Td ta="right">{w.invoices.toLocaleString()}</Table.Td>
                   <Table.Td ta="right">{Math.round(w.delivered_cases).toLocaleString()}</Table.Td>
                   <Table.Td ta="right">
-                    {w.disputed_invoices} ({w.disputed_all_in_formatted})
+                    {w.disputed_all_in_formatted} ({w.disputed_share_formatted}, {w.disputed_invoices}{" "}
+                    invoices)
                   </Table.Td>
                 </Table.Tr>
               ))}

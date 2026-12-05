@@ -240,7 +240,8 @@ analyses:
       Freight cost per delivered case for the network in a period: carrier invoice cost (by
       service date) divided by cases delivered (by dispatch date), shown as base (invoice amount)
       and all-in (plus fuel surcharge and detention) separately, in rupees. Disputed invoices are
-      kept out of the rate and shown separately. National only: invoices are not tied to a region.
+      included in the rate (they are what carriers billed); the disputed amount and its share of
+      the bill are shown beside it. National only: invoices are not tied to a region.
     owner: Head of Supply Chain Operations
 
   freight_per_case_by_warehouse:
@@ -251,6 +252,6 @@ analyses:
     description: >-
       Freight cost per delivered case for each warehouse in a period (default: the last complete
       quarter), base and all-in separately, in rupees, with invoice and delivered-case counts.
-      Disputed invoices are kept out of the rate and shown separately per warehouse. National
-      only: invoices are not tied to a region.
+      Disputed invoices are included in the rate, with the disputed amount and its share shown
+      beside it per warehouse. National only: invoices are not tied to a region.
     owner: Head of Supply Chain Operations
