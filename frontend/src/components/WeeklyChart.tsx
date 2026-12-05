@@ -60,7 +60,7 @@ export function WeeklyChart({ region, refresh }: { region: string | null; refres
                 labelFormatter={(w) => `Week of ${w}`}
               />
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="fill"
                 stroke="#1c7ed6"
                 strokeWidth={2}

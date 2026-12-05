@@ -17,6 +17,27 @@ export function stamp(iso: string | null | undefined): string {
   });
 }
 
-export function freshness(asOf: string | null | undefined, builtAt: string | null | undefined) {
-  return `Data as of ${day(asOf)} · store built ${stamp(builtAt)}`;
+/** A tile's freshness: its data date and the store it was read from. */
+export type Stamp = { asOf: string | null | undefined; builtAt: string | null | undefined };
+
+export function freshness(
+  asOf: string | null | undefined,
+  builtAt: string | null | undefined,
+): Stamp {
+  return { asOf, builtAt };
+}
+
+export function freshnessText(s: Stamp): string {
+  return `Data as of ${day(s.asOf)} · store built ${stamp(s.builtAt)}`;
+}
+
+const sameTime = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? null) === (b ?? null) || (!!a && !!b && Date.parse(a) === Date.parse(b));
+
+/** True when a tile's data is not what the header says (e.g. fetched before a rebuild). */
+export function differs(tile: Stamp, header: Stamp | null): boolean {
+  if (!header) return true;
+  return (
+    day(tile.asOf) !== day(header.asOf) || !sameTime(tile.builtAt, header.builtAt)
+  );
 }

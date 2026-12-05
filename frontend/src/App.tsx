@@ -6,6 +6,7 @@ import { AskScreen } from "./components/AskScreen";
 import { DataQualityPanel } from "./components/DataQualityPanel";
 import { FreightTile } from "./components/FreightTile";
 import { Header } from "./components/Header";
+import { HeaderStamp } from "./components/Tile";
 import {
   ExcursionsTile,
   FillTile,
@@ -72,8 +73,13 @@ export function App() {
   );
   const regions = regionList.data?.rows.map((r) => r.label) ?? [];
   const view = { region, period, refresh };
+  // Tiles repeat "Data as of … · store built …" only when theirs differs from this.
+  const headerStamp = health.data?.data_window
+    ? { asOf: health.data.data_window.as_of, builtAt: health.data.data_built_at }
+    : null;
 
   return (
+    <HeaderStamp.Provider value={headerStamp}>
     <Container size="xl" py="md">
       <Stack gap="lg">
         <Header
@@ -111,5 +117,6 @@ export function App() {
         )}
       </Stack>
     </Container>
+    </HeaderStamp.Provider>
   );
 }
