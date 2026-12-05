@@ -75,7 +75,8 @@ view. `/data-quality` and freight are national.
 - **Grounding:** every number in the answer must be a value a tool formatted, or a raw tool value
   at the same or finer precision than the tool showed it ("2.4 pts" shown: "2.4" and "2.38" pass,
   "2" fails). Dates, period labels and numbers from the question are exempt. Otherwise the answer
-  is **blocked**.
+  is **blocked**. Limits: a number only has to appear somewhere in the tool outputs, not belong
+  to the entity the sentence names, and an answer with no numbers is not checked.
 - Claude (`claude-sonnet-5-5`, from `ANTHROPIC_MODEL`) behind a small interface, with server-side
   refusal fallback; each answer records which model actually answered. The prompt is versioned
   (`backend/app/llm/prompts/system_v1.md`).
@@ -92,8 +93,10 @@ view. `/data-quality` and freight are national.
   double-counts. Also `/v1/carriers` (reefer capability, service regions).
 - Runs in the background after startup when `PARTNER_API_KEY` is set; the app opens first and the
   freight tile says "first load in progress". A successful load rebuilds the store, which the
-  running API picks up without a restart. A full walk took 105 s (26 rate limits, 5 server
-  errors, 58 s spent waiting as told).
+  running API picks up without a restart. A full walk typically takes about 100 s (the measured
+  refresh took 105 s: 26 rate limits, 5 server errors, 58 s spent waiting as told). The first
+  full walk took 946 s, slow from the first page; it was not reproduced and the cause was not
+  identified.
 - The API's `from`/`to` filter on invoice date, not service date (F-45), so every run walks
   everything and filters by service date afterwards.
 
@@ -102,3 +105,41 @@ view. `/data-quality` and freight are national.
 One `docker compose up`: the partner API (pinned to the app's dependency versions) and the app
 (FastAPI serving the API and the built React front end). `/health` reports the live store, build
 time, data window, data-through dates, ingest runs and why freight or the LLM is not available.
+
+## Production target
+
+What this would become for Kestrel, not what is built. The take-home runs on one laptop.
+
+- **Hosting:** the one app image on a managed container service behind a load balancer, two or
+  more instances, with the partner API replaced by the carrier's real endpoint.
+- **A managed warehouse at scale:** while the data fits on one machine, DuckDB files built by a
+  job and served read-only are enough. Past that, the same `raw → clean → marts` SQL moves to a
+  managed warehouse, and the registry's templates query it instead of a local file.
+- **Scheduled ingest:** an orchestrator or scheduler runs the ops-DB copy, freight and (once built)
+  prices on a timetable, incrementally, with the run log as its record. Nothing runs on page load.
+- **Secrets manager:** `PARTNER_API_KEY` and `ANTHROPIC_API_KEY` come from a secrets manager
+  and are rotated, never from a `.env` on disk.
+- **SSO in front:** the client's identity provider in front of the app, and the region view
+  derived from who the user is (regional managers see their region), replacing today's
+  view-as-a-filter.
+- **Monitoring and alerting:** alert on a failed or stuck ingest run, on data older than a day,
+  on `/health` failing, and on ask-anything cost, latency and how often grounding blocks an answer.
+- **Backups:** the store can be rebuilt from the sources, but the ingest state (freight invoices,
+  cursor, run log) and the question log cannot. Back them up daily and test a restore.
+
+### What breaks first at 100 times the data, in order
+
+Rough linear extrapolations from the M3 measurements in [time-log.md](time-log.md), not tests.
+
+1. **Freight full walk.** 41,500 → about 4 million invoices: roughly 3 hours at the measured
+   rate, more under rate limits, and every run walks everything because the API filters on
+   invoice date, not service date (F-45). Fix: walk incrementally by invoice date with a
+   look-back window for late service dates.
+2. **Full store rebuild.** About 4 s and 72 MB today, so several minutes and several GB, run
+   after every load, while a 10 GB SQLite copy comes first. Fix: incremental models in the
+   warehouse.
+3. **Queries on every request.** Each front-page tile and the data-quality panel query the
+   whole store on each request. Fine at 72 MB; slow at 100 times. Fix: pre-computed marts per
+   period and a cache keyed on the store version.
+4. **One machine, one store file.** No replicas, and a crash during a rebuild leaves the previous
+   store serving, but stale. Fix: the managed warehouse and two app instances.
