@@ -43,7 +43,8 @@ Real-data checks pin numbers I derived from the data, not numbers from the brief
 - **Excursions** count only deliveries carrying a chilled SKU.
 - **Disputed invoices** count in freight per case (what carriers bill, about 20%), shown beside it.
 
-Evidence: [docs/data-findings.md](docs/data-findings.md).
+Evidence: [docs/data-findings.md](docs/data-findings.md). Questions for the client, each with the
+assumption used until answered: [docs/open-questions.md](docs/open-questions.md).
 
 ## What I would do next with two more weeks
 
@@ -52,6 +53,8 @@ Evidence: [docs/data-findings.md](docs/data-findings.md).
 3. Identity behind the region views.
 4. The competitor price scraper.
 5. Incremental freight.
+
+Full plan: [docs/roadmap.md](docs/roadmap.md).
 
 ## What breaks first in production
 

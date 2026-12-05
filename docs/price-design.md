@@ -11,6 +11,9 @@ parser test or a real-data check should pin each one before anything is shown to
 compared with Kestrel's price for the same SKU, by city and category. It does not mean other
 distributors' wholesale prices, which the site does not show.
 
+"Lowest observed" means the lowest of **today's in-stock shelf prices**, not the lowest price ever
+seen (open question 11).
+
 ## What the site looks like (to re-verify when built)
 
 **Four price formats, one per city.** Each city needs its own parser:
