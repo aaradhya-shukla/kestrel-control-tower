@@ -1,4 +1,4 @@
-import { Container, Grid, Group, SegmentedControl, SimpleGrid, Stack, Tabs, Text } from "@mantine/core";
+import { Container, Group, SegmentedControl, SimpleGrid, Stack, Tabs, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 
 import type { Health, MetricResult } from "./api";
@@ -105,14 +105,8 @@ export function App() {
           </SimpleGrid>
           <WeeklyChart region={region} refresh={refresh} />
           <WorstLists {...view} />
-          <Grid>
-            <Grid.Col span={{ base: 12, md: 3 }}>
-              <FreightTile health={health.data} />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 9 }}>
-              <DataQualityPanel refresh={refresh} />
-            </Grid.Col>
-          </Grid>
+          <FreightTile health={health.data} period={period} region={region} />
+          <DataQualityPanel refresh={refresh} />
           </>
         )}
       </Stack>
