@@ -1,5 +1,21 @@
 # Time log
 
+## Author's time
+
+About 24 hours over four days:
+
+| Phase | Hours |
+|---|---|
+| Learning the supply-chain domain and the brief | ~8 |
+| Planning and design reviews | ~5 |
+| Building and verifying with Claude Code | ~11 |
+| **Total** | **~24** |
+
+The per-step rows below are Claude Code's working time. It overlaps with my review time, so the
+two are not additive: do not add the rows below to the total above.
+
+## Claude Code's working time per step
+
 Hours spent per step, recorded when each step is committed. Measurements (e.g. DB build time)
 are recorded here too.
 
