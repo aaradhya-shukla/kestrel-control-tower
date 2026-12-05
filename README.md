@@ -4,9 +4,9 @@ One governed definition per supply-chain metric (fill rate, OTIF, excursions, fr
 shown on one front page and reachable through plain-English questions, with data-quality
 problems surfaced rather than hidden. Read [`DECISIONS.md`](DECISIONS.md) first.
 
-> **Status:** the front page, ask screen, API, metrics and data-quality findings run end to end.
-> Ask-anything needs an Anthropic API key; no answers have been recorded against the real model
-> yet. Freight ingest is next.
+> **Status:** the front page, ask screen, API, metrics, data-quality findings and freight ingest
+> run end to end. Ask-anything needs an Anthropic API key; no answers have been recorded against
+> the real model yet.
 
 ## Cold start (one command)
 
@@ -16,17 +16,25 @@ this repo).
 ```bash
 git clone <this repo> && cd kestrel-control-tower
 cp .env.example .env
-# edit .env: PACK_PATH=/absolute/path/to/FDE_Assignment_Pack_Kestrel_v1.1   (no ~)
+# edit .env:
+#   PACK_PATH=/absolute/path/to/FDE_Assignment_Pack_Kestrel_v1.1      (required; no ~)
+#   PARTNER_API_KEY=<mock key from the pack: partner_api/server.py, the API_KEY constant>
+#                                       (needed for freight; without it the app opens, no freight)
+#   ANTHROPIC_API_KEY=...               (optional; without it the Ask tab explains how to add one)
 docker compose up
 ```
 
 Then open <http://localhost:8000> for the front page (`?region=West` opens the West view),
 <http://localhost:8000/health> for status, or <http://localhost:8000/docs> for the API.
 
-Measured from a fresh clone on an M3 laptop: about **24 s** to a healthy app with no Docker
-layer cache (13 s to build both images, front page included), 9 s when layers are cached
-(base images already pulled; see `docs/time-log.md`). The app copies the database and builds
-its store (about 5 s) before it starts serving.
+Timings, all measured on an Apple M3 laptop with Docker Desktop and the base images
+(`python:3.12-slim`, `node:20-slim`, uv) **already pulled**; on a machine without them, add their
+download time (see `docs/time-log.md`):
+- **24 s** from a fresh clone to a healthy app with no Docker layer cache (13 s to build both
+  images, front page included; 11 s to start).
+- **9 s** with the layers cached.
+- Inside that start, the app copies the database and builds its store (about 5 s) before it
+  serves. Freight loads afterwards, in the background (see below).
 
 ## The ask screen
 
@@ -46,7 +54,8 @@ One screen, for the selected view (all regions, or one region sent to the server
 - weekly case fill over the last 13 complete weeks;
 - worst-first warehouses, routes and outlets (last month by default), each with order counts,
   cases short and a note on small samples;
-- the freight tile (why it is not loaded yet) and the national data-quality panel.
+- the freight tile (cost per case by warehouse once loaded, otherwise why not) and the national
+  data-quality panel.
 
 Hover a tile's title for its governed definition; each tile shows its data date and when the
 store was built. An error from the API (for example out of scope) shows as its message.
@@ -72,7 +81,7 @@ If something is wrong, startup stops with one line:
 The mock carrier billing API ships with the pack and runs as the `partner-api` service. Its key
 is printed in the pack, in `partner_api/server.py` (module docstring and the `API_KEY` constant)
 and in `03_External_Sources.md` under "Auth". Copy it into `.env` as `PARTNER_API_KEY`.
-Without it the app still opens; `/health` (and later the freight tile) says
+Without it the app still opens; `/health` and the freight tile say
 `freight not loaded: PARTNER_API_KEY not set`. Inside Compose the app reaches the API at
 `http://partner-api:8088`; it never waits for it.
 
@@ -144,5 +153,5 @@ by the next request; superseded stores are removed after 10 minutes. The build n
 | `backend/app/` | FastAPI routes, scope enforcement, metric and data-quality services |
 | `backend/tests/` | `unit/`, `golden/` (hand-computed fixtures), `realdata/` |
 | `docker/`, `docker-compose.yml` | partner API and app images, one-command start |
-| `frontend/` | React + Vite + Mantine + Recharts front page (ask screen next) |
+| `frontend/` | React + Vite + Mantine + Recharts front page and ask screen |
 | `docs/` | [architecture](docs/architecture.md), [data findings](docs/data-findings.md), [time log](docs/time-log.md), eval results and transcripts (written by `make evals`) |
