@@ -95,7 +95,7 @@ export type Health = {
   data_through?: { orders: string; dispatches: string; returns: string };
   data_window?: { as_of: string; data_start: string; source: string };
   as_of: string | null;
-  freight: { loaded: boolean; message: string; rows?: number };
+  freight: { loaded: boolean; message: string; rows?: number; reason?: "no_key" };
   ask: { llm_configured: boolean };
 };
 

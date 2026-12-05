@@ -14,6 +14,15 @@ const EXAMPLES = [
   "Which categories drive the largest value of returns, and what is the leading reason code?",
 ];
 
+/** Server text with `backticks` rendered as code, like the blue box's commands. */
+function WithCode({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("`").map((part, i) => (i % 2 === 1 ? <Code key={i}>{part}</Code> : part))}
+    </>
+  );
+}
+
 function NoKey({ refresh }: { refresh?: string }) {
   const t = useApi<Transcripts>("/ask/transcripts", {}, refresh);
   return (
@@ -27,9 +36,13 @@ function NoKey({ refresh }: { refresh?: string }) {
       {t.error && <Alert color="red">{t.error.message}</Alert>}
       {t.data && !t.data.recorded && (
         <Alert color="gray" variant="light" title="No transcripts yet">
-          {t.data.message}
+          <WithCode text={t.data.message ?? ""} />
         </Alert>
       )}
+      <Text size="sm">
+        What each tool returns for the sample questions, with no language model involved:{" "}
+        <Code>docs/evals/tool-dry-run.md</Code>
+      </Text>
       {t.data?.transcripts.map((tr) => (
         <Card key={tr.case} withBorder>
           <Stack gap="xs">

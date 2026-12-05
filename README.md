@@ -84,8 +84,9 @@ If something is wrong, startup stops with one line:
 The mock carrier billing API ships with the pack and runs as the `partner-api` service. Its key
 is printed in the pack, in `partner_api/server.py` (module docstring and the `API_KEY` constant)
 and in `03_External_Sources.md` under "Auth". Copy it into `.env` as `PARTNER_API_KEY`.
-Without it the app still opens; `/health` and the freight tile say
-`freight not loaded: PARTNER_API_KEY not set`. Inside Compose the app reaches the API at
+Without it the app still opens; `/health` says `freight not loaded: PARTNER_API_KEY not set`
+and how to add it, and the freight tile shows the same steps (the key itself is never shown).
+Inside Compose the app reaches the API at
 `http://partner-api:8088`; it never waits for it.
 
 With the key set, the app loads freight in the background after it opens, all 41,500 invoices:

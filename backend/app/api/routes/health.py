@@ -7,11 +7,18 @@ from pipeline.ingest.run_log import last_runs
 
 router = APIRouter(tags=["health"])
 
+# What is missing and how to fix it; never the key itself.
+NO_KEY_MESSAGE = (
+    "freight not loaded: PARTNER_API_KEY not set. The mock key ships with the assignment pack "
+    '(README, "Partner API key", says where). Add PARTNER_API_KEY=… to .env and restart with '
+    "`docker compose up -d` or `make dev`."
+)
+
 
 def freight_status(partner_api_key: str | None, runs: list[dict]) -> dict:
     """What the freight tile should say, from the freight runs in the run log."""
     if not partner_api_key:
-        return {"loaded": False, "message": "freight not loaded: PARTNER_API_KEY not set"}
+        return {"loaded": False, "reason": "no_key", "message": NO_KEY_MESSAGE}
     freight_runs = [r for r in runs if r["source"] == "freight"]
     done = next((r for r in freight_runs if r["status"] == "succeeded"), None)
     if not freight_runs:

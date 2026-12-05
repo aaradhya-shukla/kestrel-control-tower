@@ -1,4 +1,4 @@
-import { Badge, Table, Text } from "@mantine/core";
+import { Alert, Badge, Code, Table, Text } from "@mantine/core";
 
 import type { Health } from "../api";
 import { freshness } from "../format";
@@ -63,7 +63,20 @@ export function FreightTile({
         )
       }
     >
-      {f && !f.loaded && (
+      {f && !f.loaded && f.reason === "no_key" && (
+        // Same style as the Ask screen's key box: what is missing and how to add it. The key
+        // itself is never shown; the README says where it is in the pack.
+        <Alert color="blue" variant="light" title="Freight needs the partner API key" p="xs">
+          <Text size="sm">
+            <Code>PARTNER_API_KEY</Code> is not set. The mock key ships with the assignment pack;
+            the README ("Partner API key") says where to find it. Add{" "}
+            <Code>PARTNER_API_KEY=…</Code> to <Code>.env</Code> in the repository root and restart
+            (<Code>docker compose up -d</Code>, or <Code>make dev</Code>). Freight then loads in
+            the background.
+          </Text>
+        </Alert>
+      )}
+      {f && !f.loaded && f.reason !== "no_key" && (
         <Text size="sm" c="dimmed">
           {f.message}
         </Text>

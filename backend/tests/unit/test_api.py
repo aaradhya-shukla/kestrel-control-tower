@@ -34,10 +34,10 @@ def test_health_reports_build_ingest_runs_and_freshness(client):
 def test_health_without_partner_key_still_ok_and_says_why(client):
     body = client.get("/health").json()
     assert body["status"] == "ok"
-    assert body["freight"] == {
-        "loaded": False,
-        "message": "freight not loaded: PARTNER_API_KEY not set",
-    }
+    freight = body["freight"]
+    assert (freight["loaded"], freight["reason"]) == (False, "no_key")
+    assert freight["message"].startswith("freight not loaded: PARTNER_API_KEY not set.")
+    assert ".env" in freight["message"] and "docker compose up -d" in freight["message"]
     assert body["ask"] == {"llm_configured": False}
 
 

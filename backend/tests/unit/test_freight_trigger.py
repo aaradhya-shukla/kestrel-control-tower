@@ -95,5 +95,13 @@ def test_freight_status_messages(runs, loaded, message):
     assert (s["loaded"], s["message"]) == (loaded, message)
 
 
-def test_no_key_message():
-    assert freight_status(None, [])["message"] == "freight not loaded: PARTNER_API_KEY not set"
+def test_no_key_message_says_what_to_do_without_the_key():
+    s = freight_status(None, [])
+    assert s["reason"] == "no_key"
+    assert s["message"].startswith("freight not loaded: PARTNER_API_KEY not set.")
+    for hint in ('README, "Partner API key"', ".env", "docker compose up -d", "make dev"):
+        assert hint in s["message"]
+
+
+def test_no_ingest_yet_is_unchanged():
+    assert freight_status("k", [])["message"] == "freight not loaded: no ingest has run yet"
