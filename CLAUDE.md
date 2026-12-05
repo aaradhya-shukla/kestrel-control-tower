@@ -85,7 +85,7 @@ kestrel-control-tower/
 ├── docker/                  partner-api.Dockerfile · app.Dockerfile (multi-stage: frontend build → backend)
 ├── frontend/                Vite React TS (front page + ask)
 └── docs/                    architecture.md · data-findings.md · price-design.md · time-log.md
-    └── transcripts/         committed ask-anything answers to the 8 sample questions
+    └── transcripts/         written by `make evals` against the real model; empty until it runs
 ```
 
 ## 5. Data rules
@@ -254,10 +254,13 @@ A on time 20→20 cases, B on time 18/20, C 3 h late 10/10, D 15 min early 48/50
   so. Unit-test both directions: a correct rounded answer passes, an invented number is blocked.
 - Out-of-registry questions: answer "I can't answer that yet" with the closest available metric,
   and append the question to a question log (`data/question_log.jsonl`).
-- **No `ANTHROPIC_API_KEY`:** the ask screen shows the committed transcripts in
-  `docs/transcripts/` and says how to add a key. The rest of the app works.
+- **No `ANTHROPIC_API_KEY`:** the ask screen says how to add a key and shows any transcripts
+  committed in `docs/transcripts/`. **None are committed yet:** live evals have not been run (no
+  key, for cost reasons), so the screen says plainly that none have been recorded. Transcripts are
+  only ever written by `make evals`, never by hand. The rest of the app works.
 - Evals (`tests/evals/`): the 8 sample questions, the West question, refusals ("what's our
-  profit?", "fill rate in Antarctica"), and an injection attempt. Run locally; commit results.
+  profit?", "fill rate in Antarctica"), and an injection attempt. Run locally with
+  `make evals` once a key exists (the first next step); commit its results and transcripts.
   CI runs tool-routing and grounding tests against a **fake LLM** only.
 
 ## 11. Front page (D-37)
