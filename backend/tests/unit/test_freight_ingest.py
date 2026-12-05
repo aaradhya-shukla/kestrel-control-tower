@@ -163,3 +163,15 @@ def test_a_repeated_full_walk_upserts(tmp_path):
     con = sqlite3.connect(tmp_path / "ingest.sqlite")
     assert con.execute("SELECT status FROM freight_invoices WHERE invoice_id = 'FI-0000000'"
                        ).fetchone() == ("DISPUTED",)  # fmt: skip
+
+
+@respx.mock
+def test_retries_and_waits_are_counted():
+    respx.get(f"{BASE}/v1/carriers").mock(side_effect=[
+        httpx.Response(429, headers={"Retry-After": "2"}), httpx.Response(503),
+        httpx.Response(200, json={"data": []}),
+    ])  # fmt: skip
+    c = client()
+    c.carriers()
+    assert (c.requests, c.retries) == (3, {"429": 1, "5xx": 1, "network": 0})
+    assert c.waited == pytest.approx(2.0 + 0.5 * 2 + 0.25)  # Retry-After; backoff at attempt 1

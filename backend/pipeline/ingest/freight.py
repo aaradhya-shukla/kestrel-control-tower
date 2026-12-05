@@ -93,6 +93,9 @@ class IngestResult:
     invoices: int  # rows upserted this run
     total: int  # invoices held after the run
     resumed_from: str | None
+    requests: int = 0  # HTTP attempts, retries included
+    retries: dict | None = None
+    waited_seconds: float = 0.0
 
 
 def _now() -> str:
@@ -165,6 +168,8 @@ def ingest_freight(data_dir: Path, client: FreightClient) -> IngestResult:
                 upserted += len(invoices)
                 run.rows = upserted
             (total,) = con.execute("SELECT count(*) FROM freight_invoices").fetchone()
-            return IngestResult(pages, upserted, total, start)
+            return IngestResult(
+                pages, upserted, total, start, client.requests, dict(client.retries), client.waited
+            )
         finally:
             con.close()

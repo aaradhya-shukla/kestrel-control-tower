@@ -50,7 +50,8 @@ def ingest_and_rebuild(client: FreightClient | None = None) -> bool:
     print(
         f"freight: {result.invoices:,} invoices in {result.pages} pages"
         f"{' (resumed)' if result.resumed_from else ''}, {result.total:,} held; "
-        f"store rebuilt in {built.seconds:.1f}s",
+        f"{result.requests} requests, retries {result.retries} waiting "
+        f"{result.waited_seconds:.0f}s; store rebuilt in {built.seconds:.1f}s",
         flush=True,
     )
     return True

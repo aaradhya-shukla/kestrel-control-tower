@@ -49,10 +49,19 @@ class FreightClient:
         self.sleep = sleep
         self.jitter = jitter
         self.max_attempts = max_attempts
+        self.requests = 0  # every HTTP attempt, retries included
+        self.retries = {"429": 0, "5xx": 0, "network": 0}
+        self.waited = 0.0  # seconds spent in Retry-After waits and backoff
+
+    def _wait(self, seconds: float, kind: str) -> None:
+        self.retries[kind] += 1
+        self.waited += seconds
+        self.sleep(seconds)
 
     def _get(self, path: str, params: dict, timeout: float) -> dict:
         last = "no attempt made"
         for attempt in range(self.max_attempts):
+            self.requests += 1
             try:
                 r = self.http.get(
                     f"{self.base_url}{path}",
@@ -62,7 +71,7 @@ class FreightClient:
                 )
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 last = f"{type(e).__name__}"
-                self.sleep(self._backoff(attempt))
+                self._wait(self._backoff(attempt), "network")
                 continue
             if r.status_code == 200:
                 return r.json()
@@ -70,11 +79,11 @@ class FreightClient:
                 raise FreightAuthError("the partner API rejected PARTNER_API_KEY")
             if r.status_code == 429:
                 last = "429 rate limited"
-                self.sleep(self._retry_after(r))
+                self._wait(self._retry_after(r), "429")
                 continue
             if r.status_code in (502, 503, 504):
                 last = f"{r.status_code} unavailable"
-                self.sleep(self._backoff(attempt))
+                self._wait(self._backoff(attempt), "5xx")
                 continue
             raise FreightError(f"{path} returned {r.status_code}: {r.text[:200]}")
         raise FreightUnavailable(
