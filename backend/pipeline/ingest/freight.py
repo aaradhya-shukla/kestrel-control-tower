@@ -12,6 +12,7 @@ DATA_DIR/ingest.sqlite.
 """
 
 import json
+import logging
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -98,6 +99,13 @@ class IngestResult:
     waited_seconds: float = 0.0
 
 
+log = logging.getLogger("kestrel.freight")
+
+
+def _short(cursor: str | None) -> str:
+    return "start" if cursor is None else repr(cursor[:24])
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -139,6 +147,7 @@ def ingest_freight(data_dir: Path, client: FreightClient) -> IngestResult:
     """Fetch carriers, then walk the invoices from the saved cursor to the end."""
     with record_run(data_dir, "freight") as run:
         con = connect(data_dir)
+        pages = upserted = 0
         try:
             now = _now()
             carriers = client.carriers()
@@ -154,7 +163,11 @@ def ingest_freight(data_dir: Path, client: FreightClient) -> IngestResult:
                 "SELECT cursor, complete FROM freight_cursor WHERE id = 1"
             ).fetchone()
             start = None if complete else cursor  # a finished walk refreshes from the top
-            pages = upserted = 0
+            log.info(
+                "freight run %d started from=%s carriers=%d",
+                run.run_id, "resume " + _short(start) if start else "start", len(carriers),
+            )  # fmt: skip
+
             run.rows = 0
             for invoices, next_cursor in client.pages(start):
                 with con:  # the page and its cursor are committed together
@@ -167,9 +180,26 @@ def ingest_freight(data_dir: Path, client: FreightClient) -> IngestResult:
                 pages += 1
                 upserted += len(invoices)
                 run.rows = upserted
+                log.debug(
+                    "page %d rows=%d next_cursor=%s", pages, len(invoices), _short(next_cursor)
+                )
+                if pages % 25 == 0:
+                    log.info("freight progress pages=%d rows_upserted=%d cursor=%s",
+                             pages, upserted, _short(next_cursor))  # fmt: skip
             (total,) = con.execute("SELECT count(*) FROM freight_invoices").fetchone()
+            log.info(
+                "freight run %d finished pages=%d rows_upserted=%d held=%d requests=%d "
+                "retries=%s waited_s=%.0f",
+                run.run_id, pages, upserted, total, client.requests, client.retries, client.waited,
+            )  # fmt: skip
             return IngestResult(
                 pages, upserted, total, start, client.requests, dict(client.retries), client.waited
             )
+        except Exception as e:
+            log.error(
+                "freight run %d failed after pages=%d: %s: %s (resumes from the saved cursor)",
+                run.run_id, pages, type(e).__name__, e,
+            )  # fmt: skip
+            raise
         finally:
             con.close()

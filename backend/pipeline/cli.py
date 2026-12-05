@@ -6,6 +6,7 @@ import sys
 import threading
 
 from app.core.config import get_settings
+from app.core.logging import setup_logging
 from pipeline.build import BuildError, build, rebuild
 from pipeline.ingest.freight import ingest_freight
 from pipeline.ingest.freight_client import FreightClient, FreightError
@@ -58,6 +59,7 @@ def ingest_and_rebuild(client: FreightClient | None = None) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    setup_logging()
     parser = argparse.ArgumentParser(prog="kestrel")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build", help="copy the ops DB and build the DuckDB store")

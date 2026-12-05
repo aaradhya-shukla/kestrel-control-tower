@@ -3,6 +3,8 @@ scope, refuses anything outside it, and blocks any answer whose numbers the tool
 """
 
 import json
+import logging
+import time
 from pathlib import Path
 
 import duckdb
@@ -14,6 +16,8 @@ from app.llm import grounding
 from app.llm.client import LLMClient
 from app.llm.tools import CANNOT_ANSWER, NOT_BUILT, RegionNotFound, build_tools, execute
 from app.services.question_log import log_question
+
+log = logging.getLogger("kestrel.ask")
 
 PROMPT_VERSION = "system_v1"
 PROMPTS = Path(__file__).resolve().parents[1] / "llm" / "prompts"
@@ -59,7 +63,22 @@ def ask(
     arg_errors = 0
     served_by: list[str] = []  # every model that produced a turn, in order, without repeats
 
-    def reply(status: str, answer: str, **extra) -> dict:
+    started = time.perf_counter()
+    model_ms: list[float] = []
+
+    def reply(status: str, answer: str, cannot_answer: str | None = None, **extra) -> dict:
+        # one summary line per question: never the question's text (the question log keeps it)
+        g = extra.get("grounding")
+        log.log(
+            logging.WARNING if status in ("refused", "blocked", "failed") else logging.INFO,
+            "ask status=%s view=%s question_chars=%d tools=%s grounding=%s arg_retries=%d "
+            "model_calls=%d model_ms=%s served_by=%s total_ms=%.0f%s",
+            status, view.label, len(question), [c["name"] for c in calls],
+            "n/a" if g is None else ("pass" if g["ok"] else "fail"), arg_errors,
+            len(model_ms), [round(m) for m in model_ms], served_by,
+            (time.perf_counter() - started) * 1000,
+            f" cannot_answer={cannot_answer}" if cannot_answer else "",
+        )  # fmt: skip
         return {
             "status": status,
             "answer": answer,
@@ -74,7 +93,11 @@ def ask(
         }
 
     for _ in range(max_rounds):
+        t0 = time.perf_counter()
         r = llm.complete(system=system, messages=messages, tools=specs)
+        model_ms.append((time.perf_counter() - t0) * 1000)
+        log.info("model call %d latency_ms=%.0f served_by=%s tool_calls=%d", len(model_ms),
+                 model_ms[-1], r.served_by, len(r.tool_calls))  # fmt: skip
         if r.served_by and r.served_by not in served_by:
             served_by.append(r.served_by)
         if r.refused:
@@ -98,6 +121,7 @@ def ask(
         for call in r.tool_calls:
             record = {"name": call.name, "args": call.args}
             calls.append(record)
+            log.info("tool call %s args=%s", call.name, json.dumps(call.args, default=str)[:300])
             try:
                 out = execute(con, tools, view, call.name, call.args)
             except OutOfScope as e:
@@ -107,11 +131,14 @@ def ask(
             except RegionNotFound as e:
                 record["error"] = str(e)
                 log_question(data_dir, question, scope=view.label, reason="unknown_region")
-                return reply("cannot_answer", f"I can't answer that: {e}")
+                return reply(
+                    "cannot_answer", f"I can't answer that: {e}", cannot_answer="unknown_region"
+                )
             except InvalidRequest as e:
                 # a bad argument: tell the model so it can correct the call, at most twice
                 record["error"] = str(e)
                 arg_errors += 1
+                log.info("tool call %s rejected (retry %d): %s", call.name, arg_errors, e)
                 if arg_errors > MAX_ARG_RETRIES:
                     return reply(
                         "failed",
@@ -123,7 +150,7 @@ def ask(
             if call.name == CANNOT_ANSWER and "error" not in out:
                 topic, closest = out.get("topic", "other"), out.get("closest")
                 log_question(data_dir, question, scope=view.label, reason=topic, closest=closest)
-                return reply("cannot_answer", _cannot_answer_text(out))
+                return reply("cannot_answer", _cannot_answer_text(out), cannot_answer=topic)
             if "error" not in out:
                 results.append(out)
                 record["output"] = out

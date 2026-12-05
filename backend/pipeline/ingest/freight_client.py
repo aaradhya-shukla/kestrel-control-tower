@@ -6,11 +6,14 @@
 - The first page of a cursor walk is slow, so it gets a longer timeout.
 """
 
+import logging
 import random
 import time
 from collections.abc import Callable, Iterator
 
 import httpx
+
+log = logging.getLogger("kestrel.freight")
 
 FIRST_PAGE_TIMEOUT = 30.0
 PAGE_TIMEOUT = 10.0
@@ -53,7 +56,9 @@ class FreightClient:
         self.retries = {"429": 0, "5xx": 0, "network": 0}
         self.waited = 0.0  # seconds spent in Retry-After waits and backoff
 
-    def _wait(self, seconds: float, kind: str) -> None:
+    def _wait(self, seconds: float, kind: str, path: str = "", reason: str = "") -> None:
+        # path and reason only: never the URL's query, the headers or the key
+        log.info("retry %s reason=%r wait_s=%.1f", path, reason, seconds)
         self.retries[kind] += 1
         self.waited += seconds
         self.sleep(seconds)
@@ -71,7 +76,7 @@ class FreightClient:
                 )
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 last = f"{type(e).__name__}"
-                self._wait(self._backoff(attempt), "network")
+                self._wait(self._backoff(attempt), "network", path, last)
                 continue
             if r.status_code == 200:
                 return r.json()
@@ -79,11 +84,11 @@ class FreightClient:
                 raise FreightAuthError("the partner API rejected PARTNER_API_KEY")
             if r.status_code == 429:
                 last = "429 rate limited"
-                self._wait(self._retry_after(r), "429")
+                self._wait(self._retry_after(r), "429", path, last)
                 continue
             if r.status_code in (502, 503, 504):
                 last = f"{r.status_code} unavailable"
-                self._wait(self._backoff(attempt), "5xx")
+                self._wait(self._backoff(attempt), "5xx", path, last)
                 continue
             raise FreightError(f"{path} returned {r.status_code}: {r.text[:200]}")
         raise FreightUnavailable(

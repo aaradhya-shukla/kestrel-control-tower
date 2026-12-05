@@ -5,6 +5,7 @@ Each build writes `store_<timestamp>.duckdb` and atomically repoints `current_st
 store keep their snapshot; the next request opens the new one.
 """
 
+import logging
 import os
 import shutil
 import time
@@ -18,6 +19,8 @@ from app.core import db as store
 from app.core.config import get_settings
 from pipeline.ingest.run_log import INGEST_DB_NAME, record_run
 from pipeline.load_sqlite import load_ingest, load_raw
+
+log = logging.getLogger("kestrel.build")
 
 SOURCE_NAME = "kestrel_ops.db"
 SQL_DIR = Path(__file__).parent / "sql"
@@ -94,6 +97,17 @@ def _data_dates(con: duckdb.DuckDBPyConnection) -> tuple[date, date, str]:
     return as_of, start, "env override" if overridden else "derived from order dates"
 
 
+def _mart_rows(con: duckdb.DuckDBPyConnection) -> list[tuple[str, int]]:
+    tables = con.execute(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'marts' "
+        "ORDER BY table_name"
+    ).fetchall()
+    return [
+        (f"marts.{t}", con.execute(f'SELECT count(*) FROM marts."{t}"').fetchone()[0])
+        for (t,) in tables
+    ]
+
+
 def build_duckdb(
     sqlite_path: Path, data_dir: Path, grace_seconds: float = store.GRACE_SECONDS
 ) -> BuildResult:
@@ -113,6 +127,8 @@ def build_duckdb(
             con.execute(f"CREATE SCHEMA {layer}")
             for sql_file in sorted((SQL_DIR / layer).glob("*.sql")):
                 con.execute(sql_file.read_text())
+        for table, rows in _mart_rows(con):
+            log.info("mart %s rows=%d", table, rows)
         as_of, data_start, dates_source = _data_dates(con)
         seconds = time.perf_counter() - started
         con.execute(
@@ -130,23 +146,39 @@ def build_duckdb(
     os.replace(tmp, final)
     store.publish(data_dir, final)
     store.cleanup(data_dir, grace_seconds)
-    return BuildResult(final, time.perf_counter() - started, raw_rows)
+    result = BuildResult(final, time.perf_counter() - started, raw_rows)
+    log.info(
+        "store built file=%s raw_rows=%d duration_s=%.2f", final.name, raw_rows, result.seconds
+    )
+    return result
 
 
 def build(pack_path: str | None, data_dir: Path, shown_as: str | None = None) -> BuildResult:
     """Full build. Config errors are raised before anything is logged or written. On any other
     failure the copied database is removed and the previous store keeps serving."""
-    source = source_db_path(pack_path, shown_as)
+    try:
+        source = source_db_path(pack_path, shown_as)
+    except BuildError as e:
+        log.error("build not started: %s", e)
+        raise
     started = time.perf_counter()
-    with record_run(data_dir, "ops_db") as run:
-        copied = copy_source(source, data_dir)
-        try:
-            result = build_duckdb(copied, data_dir)
-        except BaseException:
-            copied.unlink(missing_ok=True)
-            raise
-        run.rows = result.raw_rows
-    return BuildResult(result.path, time.perf_counter() - started, result.raw_rows)
+    log.info("build started source=%s data_dir=%s", SOURCE_NAME, data_dir)
+    try:
+        with record_run(data_dir, "ops_db") as run:
+            copied = copy_source(source, data_dir)
+            try:
+                result = build_duckdb(copied, data_dir)
+            except BaseException:
+                copied.unlink(missing_ok=True)
+                raise
+            run.rows = result.raw_rows
+    except Exception:
+        log.exception("build failed after %.2fs; the previous store keeps serving",
+                      time.perf_counter() - started)  # fmt: skip
+        raise
+    seconds = time.perf_counter() - started
+    log.info("build finished file=%s duration_s=%.2f (copy included)", result.path.name, seconds)
+    return BuildResult(result.path, seconds, result.raw_rows)
 
 
 def rebuild(data_dir: Path) -> BuildResult:
@@ -155,7 +187,12 @@ def rebuild(data_dir: Path) -> BuildResult:
     copied = data_dir / SOURCE_NAME
     if not copied.is_file():
         raise BuildError(f"no copied database at {copied}; run `kestrel build` first")
-    with record_run(data_dir, "rebuild") as run:
-        result = build_duckdb(copied, data_dir)
-        run.rows = result.raw_rows
+    log.info("rebuild started data_dir=%s", data_dir)
+    try:
+        with record_run(data_dir, "rebuild") as run:
+            result = build_duckdb(copied, data_dir)
+            run.rows = result.raw_rows
+    except Exception:
+        log.exception("rebuild failed; the previous store keeps serving")
+        raise
     return result

@@ -5,6 +5,24 @@ container (`docker compose exec app ...`, where `DATA_DIR` is `/data`). Without 
 from `backend/` with `uv run ...` (`DATA_DIR` defaults to `./data`). Check the result at
 `/health` each time.
 
+## Logs
+
+Logs go to stdout, one line each: `time level logger message`. With Docker,
+`docker compose logs -f app`; with `make dev`, the terminal. Set the level with `LOG_LEVEL` in
+`.env` (`DEBUG`, `INFO` (default), `WARNING`, `ERROR`) and recreate the app. Keys, header values
+and question text are never logged.
+
+| Looking for | Grep for |
+|---|---|
+| A failed build | `kestrel.build` and `build failed` / `rebuild failed` (with the traceback); `build not started` for a `PACK_PATH` problem |
+| What a build produced | `mart marts.` (row count per mart table), `store built file=` |
+| A failed or slow freight ingest | `kestrel.freight`: `freight run N started` / `finished` / `failed`, `freight progress` (every 25 pages, with the cursor), `retry` (429s, 5xx, network) |
+| A question that went wrong | `kestrel.ask`: one `ask status=` line per question (tools, grounding pass/fail, argument retries, model latency, `served_by`, `cannot_answer`); `tool call` and `model call` lines before it |
+| Requests outside a view | `WARNING kestrel.request` with `error=out_of_scope` (an audit event) |
+| Server errors | `ERROR kestrel.request` (with the traceback for an unhandled error), `no store`, `language model call failed` |
+
+`DEBUG` adds one line per freight page and the static front-end requests.
+
 ## Rebuild the store
 
 ```bash
