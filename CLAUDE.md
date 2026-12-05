@@ -85,6 +85,7 @@ kestrel-control-tower/
 ├── docker/                  partner-api.Dockerfile · app.Dockerfile (multi-stage: frontend build → backend)
 ├── frontend/                Vite React TS (front page + ask)
 └── docs/                    architecture.md · data-findings.md · price-design.md · time-log.md · runbook.md
+    ├── evals/               tool-dry-run.md: scripted tool calls + real tool outputs, no model
     └── transcripts/         written by `make evals` against the real model; empty until it runs
 ```
 

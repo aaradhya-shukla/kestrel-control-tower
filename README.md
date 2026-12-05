@@ -164,4 +164,4 @@ by the next request; superseded stores are removed after 10 minutes. The build n
 | `backend/tests/` | `unit/`, `golden/` (hand-computed fixtures), `realdata/` |
 | `docker/`, `docker-compose.yml` | partner API and app images, one-command start |
 | `frontend/` | React + Vite + Mantine + Recharts front page and ask screen |
-| `docs/` | [architecture](docs/architecture.md), [data findings](docs/data-findings.md), [time log](docs/time-log.md), [runbook](docs/runbook.md), [price scraper design](docs/price-design.md), eval results and transcripts (written by `make evals`) |
+| `docs/` | [architecture](docs/architecture.md), [data findings](docs/data-findings.md), [time log](docs/time-log.md), [runbook](docs/runbook.md), [price scraper design](docs/price-design.md), [tool dry run](docs/evals/tool-dry-run.md) (tool outputs, no model), eval results and transcripts (written by `make evals`) |
