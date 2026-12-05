@@ -15,6 +15,7 @@ are recorded here too.
 | 2026-12-04 | 2a + 3a — shared ranking rule, explain_change | 1.5 (estimate) | min 5 orders for every worst-first list with N-of-M, view average and thin-period messages; explain_change with noise floor, additive decomposition and explicit concentration. |
 | 2026-12-04 | 3b — ask-anything part 1 (backend) | 2.5 (estimate) | Five analyses + tests, tool layer, grounding, question log, FakeLLM, /ask with refusal and injection tests. |
 | 2026-12-04 | 3c — ask-anything part 2 (no key) | 2.5 (estimate) | Retry cap, stricter grounding, Anthropic client on mocked HTTP, prompt, eval harness, ask screen, transcripts endpoint, partner-api pin fix, cold start. |
+| 2026-12-05 | 4 — freight | 3.0 (estimate) | served_by, freight client + resumable ingest, carriers, trigger and rebuild, cost per case + Q7 analysis, billing anomalies, freight tile, full ingest and checks. |
 
 ## Measurements
 
@@ -26,6 +27,14 @@ are recorded here too.
 | Build inside the app container at startup | 1.7–1.8 s | Docker Desktop 28.5.1 on the M3 |
 | `kestrel build` after the offline loader (Python `sqlite3` → CSV → DuckDB, no extension) | 3.7–3.8 s (3 runs) | Apple M3, 2026-12-04; the raw load is ~3.0 s of it, identical output to the extension load |
 | Build inside the app container, offline loader | 4.7 s | Docker Desktop on the M3, 2026-12-04; `docker compose up --build --wait` healthy in 15 s |
+
+## Freight ingest timings (2026-12-05, partner API in Docker on the M3)
+
+| Run | Time | Notes |
+|---|---|---|
+| First full walk | 946 s | 41,500 invoices, 208 pages. Slow from the start (~4 s a page); not reproduced, cause not identified. |
+| Profile, 40 pages | 24 s | 14.9 s in nine Retry-After/backoff waits, 0.12 s in SQLite writes; pages themselves 0.1–0.3 s. |
+| Second full walk (refresh) | 105 s | 240 requests: 26 x 429, 5 x 5xx, 58 s waiting as instructed; still 41,500 held (upsert). Store rebuild 4.0 s. |
 
 ## Cold-start proof with the ask screen, no key (2026-12-04)
 

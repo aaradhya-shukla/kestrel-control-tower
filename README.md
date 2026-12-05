@@ -76,6 +76,12 @@ Without it the app still opens; `/health` (and later the freight tile) says
 `freight not loaded: PARTNER_API_KEY not set`. Inside Compose the app reaches the API at
 `http://partner-api:8088`; it never waits for it.
 
+With the key set, the app loads freight in the background after it opens: about 2 minutes for
+all 41,500 invoices (the API rate-limits and fails on purpose; the client waits and retries), then
+the store is rebuilt and the freight tile fills in without a restart. A failed load resumes from
+where it stopped. To load it by hand outside Docker: `cd backend && uv run kestrel ingest freight`.
+Freight cost per case is national only: invoices name a warehouse, not the outlet's region.
+
 `ANTHROPIC_API_KEY` is optional. With it, the **Ask** tab answers plain-English questions
 through the governed tools (model from `ANTHROPIC_MODEL`, default `claude-sonnet-5-5`). Without
 it, the app still opens and the Ask tab explains how to add a key and shows the answers recorded by

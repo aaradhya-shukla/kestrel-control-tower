@@ -46,3 +46,19 @@ differences are the 3 test outlets: the tracker figures match the raw tables exa
 | new | Discontinued SKUs ordered after their discontinuation date — by every outlet. | All 721 outlets that ordered ordered at least one of the 24 discontinued SKUs after its `discontinued_date`: 14,095 lines, up to 374 days after the date, and 12,555 of those lines were delivered (a discontinued SKU cannot be delivered). | The product master's discontinuation dates are the likelier error, not 721 outlets: `discontinued_after_date` reports the counts with that caveat rather than a list of offending outlets (Q8). |
 | new | `orders.created_at` has one format per source system. | ERP_WEB `dd/mm/yyyy hh:mm`, PARTNER_API ISO with `Z`, SFA_MOBILE `yyyy-mm-dd hh:mm:ss`. | Not used; periods use `order_date`. |
 | new | Referential integrity holds. | No orphan orders, lines, deliveries or returns; every return joins to its order line with the same UOM, product and order. | Returns use the line's `case_pack_at_order`. |
+
+## Freight (partner billing API, full ingest 2026-12-05)
+
+Observed after a full walk; reported, not pinned (the brief gives no expected values).
+
+| ID | Finding | Evidence | Handling |
+|---|---|---|---|
+| new | Invoice statuses. | 41,500 invoices, each once: PAID 24,985 (60.2%), DISPUTED 8,252 (19.9%), PENDING 8,263 (19.9%). | Disputed invoices are kept out of cost per case and shown separately (D-11). |
+| new | Carriers billing outside their service regions. | 23,791 of 41,500 invoices (57%) come from a carrier whose service regions do not include the region of the warehouse it shipped from; all 5 carriers do it. | On the data-quality panel for billing review; still counted in cost per case. |
+| new | Cold loads billed by carriers without reefer trucks. | 4,896 of 12,389 temperature-controlled loads (40%) were billed by CR-102 or CR-104, which have no reefer capability. | On the data-quality panel for billing review. |
+| new | Invoices serviced before the data starts. | 133 invoices have a `service_date` in 29–31 Dec 2024, before the first order (1 Jan 2025). | Outside every period (service date as given), so all-time cost per case counts 41,367 invoices. |
+| F-45 | The API filters on invoice date, not service date. | `from`/`to` apply to `invoice_date`; service dates run up to 3 days earlier. | Walk everything, then filter by `service_date`. |
+| new | Freight cannot be split by region. | An invoice names a warehouse and route, not the outlet; every warehouse serves every region. | Freight cost per case is national only; a region view is told so. |
+
+Q1 FY27 freight cost per delivered case: ₹269.46 base, ₹291.45 all-in for the network; by
+warehouse from ₹214.80 / ₹232.11 (WH08 Butibori) to ₹396.96 / ₹429.33 (WH07 Hyderabad).

@@ -32,6 +32,9 @@ So far: the pipeline, the metric layer, the API and the front page, started by o
   server-written reply and go to a question log. Claude (`claude-sonnet-5-5`) behind a small
   interface, tested on mocked HTTP and a scripted model; not yet run against the real model
   (no key), so `docs/evals/results.md` and the transcripts do not exist yet.
+- Freight: a resumable, upserting cursor walk of the partner API into `ingest.sqlite`,
+  in the background after startup; a successful load rebuilds the store. Cost per case is base
+  and all-in separately, disputed invoices apart, national only (invoices carry no region).
 - Region scope is a **server-checked view filter**: the server resolves it and injects it into
   every query, and the LLM cannot change it. Asking outside it is refused, never answered with
   another region's numbers. It is **not access control**: any caller may ask for any region
