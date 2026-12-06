@@ -9,7 +9,7 @@ About 25 hours over four days, final polish included:
 | Learning the supply-chain domain and the brief | ~8 |
 | Planning and design reviews | ~5 |
 | Building and verifying with Claude Code | ~11 |
-| Final polish (2026-12-06: logging, UI comprehension fixes, data-quality panel, "What changed last week" panel, tile and axis fixes, `make partner-api`, pre-submission fixes). Claude Code's working time for it, measured: ~0.5 h | (author to fill) |
+| Final polish (2026-12-06: logging, UI comprehension fixes, data-quality panel, "What changed last week" panel, tile and axis fixes, `make partner-api`, pre-submission fixes). Claude Code's working time for it, measured: ~0.5 h | ~1 |
 | **Total** | **~25** |
 
 The per-step rows below are Claude Code's working time. It overlaps with my review time, so the
