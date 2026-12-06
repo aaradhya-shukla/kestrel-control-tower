@@ -172,20 +172,25 @@ export function OtifTile(view: View) {
               No order line is delivered in full (F-01). Read the tolerance table.
             </Text>
           )}
-          <Table withRowBorders={false} verticalSpacing={2} fz="sm">
+          {/* one compact row: tolerances across, OTIF at each beneath */}
+          <Table withRowBorders={false} verticalSpacing={0} horizontalSpacing={4} fz="sm">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>In-full tolerance</Table.Th>
-                <Table.Th ta="right">OTIF</Table.Th>
+                {d.sensitivity.map((row) => (
+                  <Table.Th key={row.tolerance} ta="center" fw={500} c="dimmed">
+                    {Math.round(row.tolerance * 100)}%
+                  </Table.Th>
+                ))}
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {d.sensitivity.map((row) => (
-                <Table.Tr key={row.tolerance}>
-                  <Table.Td>{Math.round(row.tolerance * 100)}%</Table.Td>
-                  <Table.Td ta="right">{row.formatted}</Table.Td>
-                </Table.Tr>
-              ))}
+              <Table.Tr>
+                {d.sensitivity.map((row) => (
+                  <Table.Td key={row.tolerance} ta="center">
+                    {row.formatted}
+                  </Table.Td>
+                ))}
+              </Table.Tr>
             </Table.Tbody>
           </Table>
           <Sub>
@@ -207,16 +212,15 @@ export function ExcursionsTile(view: View) {
       freshness={d && freshness(d.as_of, d.data_built_at)}
       error={r.error}
       loading={r.loading}
-      badge={
-        d?.indicative ? (
-          <Badge color="yellow" style={{ flexShrink: 0, overflow: "visible" }}>
-            Indicative
-          </Badge>
-        ) : undefined
-      }
     >
       {d && (
         <Stack gap={4}>
+          {/* below the title, so the title wraps less */}
+          {d.indicative && (
+            <Badge color="yellow" style={{ alignSelf: "flex-start" }}>
+              Indicative
+            </Badge>
+          )}
           <Big>{d.total.formatted}</Big>
           {d.caveat && (
             // one visible line (it changes how to read the number); the full caveat on hover

@@ -50,7 +50,7 @@ export function WeeklyChart({ region, refresh }: { region: string | null; refres
                 domain={["auto", "auto"]}
                 tickFormatter={(v: number) => `${v.toFixed(1)}%`}
                 fontSize={12}
-                width={44}
+                width={56}
               />
               <Tooltip
                 formatter={(_v, _n, item) => [

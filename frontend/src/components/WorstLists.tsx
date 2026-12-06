@@ -105,7 +105,7 @@ function RankingList({
                     <Table.Td ta="right">{x.formatted}</Table.Td>
                     <Table.Td ta="right">{x.orders.toLocaleString()}</Table.Td>
                     <Table.Td ta="right">
-                      {x.cases_short === null ? "n/a" : x.cases_short.toFixed(0)}
+                      {x.cases_short === null ? "n/a" : Math.round(x.cases_short).toLocaleString()}
                     </Table.Td>
                   </Table.Tr>
                 ))}
