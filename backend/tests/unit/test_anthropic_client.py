@@ -158,3 +158,32 @@ def test_served_by_records_a_fallback_model(con, tmp_path):
     script = Script((200, fell_back))
     r = ask(con, "q", view=resolve_scope(con, None), llm=script.client(), data_dir=tmp_path)
     assert (r["model"], r["served_by"]) == ("claude-sonnet-5-5", ["claude-sonnet-5"])
+
+
+def bad_request(text):
+    return (400, {"type": "error", "error": {"type": "invalid_request_error", "message": text}})
+
+
+def test_a_rejected_fallback_is_retried_once_without_it(caplog):
+    script = Script(
+        bad_request("fallbacks: server-side fallback is not available for this model"),
+        (200, message([{"type": "text", "text": "ok"}], "end_turn")),
+    )
+    with caplog.at_level("WARNING", logger="kestrel.llm"):
+        reply = script.client().complete(
+            system="s", messages=[{"role": "user", "content": "q"}], tools=[]
+        )
+    assert reply.text == "ok"
+    assert len(script.requests) == 2
+    assert script.body(0)["fallbacks"] == "default"
+    retry = script.body(1)
+    assert "fallbacks" not in retry and retry["messages"] == script.body(0)["messages"]
+    assert "server-side-fallback" not in script.requests[1].headers.get("anthropic-beta", "")
+    assert "server-side fallback rejected; retried without it" in caplog.text
+
+
+def test_any_other_bad_request_still_fails_after_one_request():
+    script = Script(bad_request("messages: at least one message is required"))
+    with pytest.raises(LLMUnavailable, match="Anthropic API error 400"):
+        script.client().complete(system="s", messages=[{"role": "user", "content": "q"}], tools=[])
+    assert len(script.requests) == 1
