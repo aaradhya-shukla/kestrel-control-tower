@@ -10,7 +10,7 @@ problems surfaced rather than hidden. Read [`DECISIONS.md`](DECISIONS.md) first.
 
 ## Cold start (one command)
 
-Needs Docker with Compose, and the assignment pack unzipped anywhere on disk (it is **not** in
+Needs Docker with Docker Compose 2.24 or later (`env_file` with `required: false` needs it), and the assignment pack unzipped anywhere on disk (it is **not** in
 this repo).
 
 ```bash
@@ -117,7 +117,7 @@ the first step once a key exists.
 | `GET /metrics/{name}` | `period` (`all_time`, `last_week`, `Q1 FY27`, `month:2026-06`, ...), `breakdown`, filters (`warehouse`, `route`, `outlet`, `channel`, `category`, `filter_region`), `tolerance`, `on_time_minutes` |
 | `GET /metrics/{name}/sensitivity` | OTIF at 80/85/90/95% tolerance |
 | `GET /data-quality` | Data-quality findings, counted from the data on each request |
-| `GET /analyses/{name}` | Governed analyses: the three rankings, `otif_by_region`, `excursions_by_month`, `returns_by_category_reason`, `routes_late`, `discontinued_after_date` |
+| `GET /analyses/{name}` | Governed analyses: the three rankings, `otif_by_region`, `excursions_by_month`, `returns_by_category_reason`, `routes_late`, `discontinued_after_date`, `freight_cost_per_case`, `freight_per_case_by_warehouse` |
 | `GET /explain` | `metric`, `period`: change vs the previous period, noise floor, drivers, concentration |
 | `POST /ask` | `{"question": ...}`: answered through the governed tools; 503 with a clear message without `ANTHROPIC_API_KEY` |
 | `GET /ask/transcripts` | Answers recorded by `make evals` (none until a run with a key) |

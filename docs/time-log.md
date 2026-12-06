@@ -2,15 +2,15 @@
 
 ## Author's time
 
-About 24 hours over four days:
+About 25 hours over four days, final polish included:
 
 | Phase | Hours |
 |---|---|
 | Learning the supply-chain domain and the brief | ~8 |
 | Planning and design reviews | ~5 |
 | Building and verifying with Claude Code | ~11 |
-| **Total** | **~24** |
-| Final polish (2026-12-06: logging, UI comprehension fixes, data-quality panel; follow-up: "What changed last week" panel, tile and axis fixes, `make partner-api`) | ~0.4 of Claude Code working time, measured; my review time to add. Not in the total above |
+| Final polish (2026-12-06: logging, UI comprehension fixes, data-quality panel, "What changed last week" panel, tile and axis fixes, `make partner-api`, pre-submission fixes). Claude Code's working time for it, measured: ~0.5 h | (author to fill) |
+| **Total** | **~25** |
 
 The per-step rows below are Claude Code's working time. It overlaps with my review time, so the
 two are not additive: do not add the rows below to the total above.
