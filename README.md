@@ -89,7 +89,8 @@ and in `03_External_Sources.md` under "Auth". Copy it into `.env` as `PARTNER_AP
 Without it the app still opens; `/health` says `freight not loaded: PARTNER_API_KEY not set`
 and how to add it, and the freight tile shows the same steps (the key itself is never shown).
 Inside Compose the app reaches the API at
-`http://partner-api:8088`; it never waits for it.
+`http://partner-api:8088`; it never waits for it. With `make dev`, run `make partner-api` in a
+second terminal (the pack's mock server on :8088, same pinned versions as its Docker image).
 
 With the key set, the app loads freight in the background after it opens, all 41,500 invoices:
 typically about 100 s (105 s measured on a refresh), though one full walk took 946 s and the

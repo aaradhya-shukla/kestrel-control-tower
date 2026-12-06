@@ -99,4 +99,6 @@ PARTNER_API_PORT=8098
 
 Then `docker compose up -d` and use the new port in the URLs. Inside Compose the app always
 reaches the partner API at `partner-api:8088`, so changing the host port changes nothing there.
-Without Docker, `make dev` serves on `APP_PORT` (default 8000).
+Without Docker, `make dev` serves on `APP_PORT` (default 8000); for freight, run
+`make partner-api` in a second terminal (the pack's mock server on 8088, fixed by the pack, so
+stop the Docker `partner-api` first if it is running).
