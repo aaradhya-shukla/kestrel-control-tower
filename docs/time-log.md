@@ -10,7 +10,7 @@ About 24 hours over four days:
 | Planning and design reviews | ~5 |
 | Building and verifying with Claude Code | ~11 |
 | **Total** | **~24** |
-| Final polish (2026-12-06: logging, UI comprehension fixes, data-quality panel) | ~0.3 of Claude Code working time, measured; my review time to add. Not in the total above |
+| Final polish (2026-12-06: logging, UI comprehension fixes, data-quality panel; follow-up: "What changed last week" panel, tile and axis fixes, `make partner-api`) | ~0.4 of Claude Code working time, measured; my review time to add. Not in the total above |
 
 The per-step rows below are Claude Code's working time. It overlaps with my review time, so the
 two are not additive: do not add the rows below to the total above.
