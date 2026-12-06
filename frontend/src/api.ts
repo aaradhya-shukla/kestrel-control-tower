@@ -82,6 +82,38 @@ export type Finding = {
   handling: string;
 };
 
+/** /explain (D-24): a period against the previous one, its noise floor and, beyond it, the
+ *  drivers by order status, warehouse and route. */
+export type Driver = {
+  label: string;
+  contribution_pts: number;
+  formatted: string;
+  count_now: number;
+  count_before: number;
+  value_now: string;
+  value_before: string;
+};
+
+export type Explanation = {
+  metric: string;
+  label: string;
+  definition: string;
+  scope: Scope;
+  period: Period;
+  previous_period: Period;
+  now: { value: number; formatted: string; count: number };
+  before: { value: number; formatted: string; count: number };
+  change: { value: number; formatted: string };
+  noise_floor: { value: number; formatted: string; sd: number; weeks: number };
+  headline: string;
+  meaningful: boolean;
+  verdict: string;
+  decomposition: { dimension: string; label: string; drivers: Driver[] }[];
+  summary: string[];
+  as_of: string;
+  data_built_at: string | null;
+};
+
 export type DataQuality = {
   scope: "national";
   findings: Finding[];

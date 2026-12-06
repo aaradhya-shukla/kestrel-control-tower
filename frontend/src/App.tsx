@@ -15,6 +15,7 @@ import {
   QuarterTile,
 } from "./components/MetricTiles";
 import { WeeklyChart } from "./components/WeeklyChart";
+import { WhatChanged } from "./components/WhatChanged";
 import { WorstLists } from "./components/WorstLists";
 import { useApi } from "./useApi";
 
@@ -109,6 +110,7 @@ export function App() {
             <OtifTile {...view} />
             <ExcursionsTile {...view} />
           </SimpleGrid>
+          <WhatChanged {...view} />
           <WeeklyChart region={region} refresh={refresh} />
           <WorstLists {...view} />
           <FreightTile health={health.data} period={period} region={region} />

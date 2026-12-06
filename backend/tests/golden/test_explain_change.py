@@ -86,6 +86,20 @@ def test_change_noise_floor_and_verdict(spread):
     assert r["noise_floor"]["weeks"] == 9
     assert r["noise_floor"]["value"] == pytest.approx(2 * (296 / 8) ** 0.5)
     assert r["meaningful"] is True
+    assert r["verdict"] == "Beyond normal variation (±12.2 pts)."
+    assert r["headline"] == r["summary"][0]
+    assert r["headline"].endswith("→ 72.0% (22 Jun 2026 – 28 Jun 2026), −17.0 pts.")
+
+
+def test_decomposition_lists_each_dimension_in_order_with_its_drivers(spread):
+    con, west = spread
+    r = explain_change(con, "fill_rate_cases", scope=west, period="last_week")
+    assert [(d["dimension"], d["label"]) for d in r["decomposition"]] == [
+        ("order_status", "Order status"), ("warehouse", "Warehouse"), ("route", "Route")
+    ]  # fmt: skip
+    for d in r["decomposition"]:
+        assert d["drivers"] == r["drivers"][d["dimension"]]
+        assert all(e["formatted"].endswith(" pts") for e in d["drivers"])
 
 
 def test_contributions_add_up_exactly_to_the_change(spread):
@@ -121,7 +135,8 @@ def test_below_the_floor_is_no_meaningful_change(spread):
     con, west = spread
     r = explain_change(con, "fill_rate_cases", scope=west, period="week:2026-06-15")
     assert r["change"]["value"] == pytest.approx(-2.0)  # 91% -> 89%
-    assert r["meaningful"] is False and r["drivers"] == {}
+    assert r["meaningful"] is False and r["drivers"] == {} and r["decomposition"] == []
+    assert r["verdict"] == "Within normal variation (±12.2 pts): no change to explain."
     assert r["summary"][-1] == (
         "No meaningful change: the movement is within normal week-to-week variation."
     )

@@ -54,6 +54,8 @@ One screen, for the selected view (all regions, or one region sent to the server
   case fill with the change in points;
 - case fill with eaches beside it, on-time, OTIF with its 80/85/90/95% tolerance table, and
   excursions per 100 chilled deliveries, marked indicative with its caveat;
+- what changed last week: case fill against the week before, its noise floor and, beyond it,
+  the drivers by order status, warehouse and route (from `/explain`; no language model);
 - weekly case fill over the last 13 complete weeks;
 - worst-first warehouses, routes and outlets (last month by default), each with order counts,
   cases short and a note on small samples;

@@ -116,7 +116,7 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
   "message": null,
   "view_average": {
     "label": "National average",
-    "value": 0.8449454311512645,
+    "value": 0.8449454311512647,
     "formatted": "84.5%",
     "orders": 4376
   },
@@ -333,7 +333,7 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     {
       "category": "Staples",
       "notes": 1872,
-      "credited_inr": 1472320.7100000002,
+      "credited_inr": 1472320.7100000004,
       "rejected": 472,
       "pending": 444,
       "reasons": [
@@ -483,7 +483,7 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     {
       "category": "Beverages",
       "notes": 1653,
-      "credited_inr": 1089973.69,
+      "credited_inr": 1089973.6900000002,
       "rejected": 444,
       "pending": 402,
       "reasons": [
@@ -533,7 +533,7 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     {
       "category": "Frozen",
       "notes": 1602,
-      "credited_inr": 1193860.9799999997,
+      "credited_inr": 1193860.98,
       "rejected": 436,
       "pending": 403,
       "reasons": [
@@ -1330,7 +1330,9 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
     "sd": 1.1883012193226514,
     "weeks": 77
   },
+  "headline": "Fill rate (cases) in West: 85.3% (15 Jun 2026 – 21 Jun 2026) → 81.9% (22 Jun 2026 – 28 Jun 2026), −3.4 pts.",
   "meaningful": true,
+  "verdict": "Beyond normal variation (±2.4 pts).",
   "drivers": {
     "order_status": [
       {
@@ -1409,6 +1411,96 @@ with `cd backend && uv run python -m tests.evals.dry_run` after `make build`.
       }
     ]
   },
+  "decomposition": [
+    {
+      "dimension": "order_status",
+      "label": "Order status",
+      "drivers": [
+        {
+          "label": "CANCELLED",
+          "contribution_pts": -3.5011292278920547,
+          "count_now": 6,
+          "count_before": 1,
+          "value_now": "0.0%",
+          "value_before": "0.0%",
+          "formatted": "−3.5 pts",
+          "share_of_change": 1.0408350230251793
+        }
+      ]
+    },
+    {
+      "dimension": "warehouse",
+      "label": "Warehouse",
+      "drivers": [
+        {
+          "label": "WH01 Bhiwandi DC",
+          "contribution_pts": -1.8716258232974257,
+          "count_now": 35,
+          "count_before": 24,
+          "value_now": "77.1%",
+          "value_before": "87.2%",
+          "formatted": "−1.9 pts",
+          "share_of_change": 0.5564072560838242
+        },
+        {
+          "label": "WH02 Chakan DC",
+          "contribution_pts": -1.2060531060084323,
+          "count_now": 29,
+          "count_before": 26,
+          "value_now": "77.4%",
+          "value_before": "84.2%",
+          "formatted": "−1.2 pts",
+          "share_of_change": 0.35854212474118324
+        },
+        {
+          "label": "WH04 Sriperumbudur DC",
+          "contribution_pts": -0.6629061747038829,
+          "count_now": 14,
+          "count_before": 10,
+          "value_now": "77.3%",
+          "value_before": "83.9%",
+          "formatted": "−0.7 pts",
+          "share_of_change": 0.19707240684368207
+        }
+      ]
+    },
+    {
+      "dimension": "route",
+      "label": "Route",
+      "drivers": [
+        {
+          "label": "RT0011",
+          "contribution_pts": -0.8257240199631102,
+          "count_now": 2,
+          "count_before": 3,
+          "value_now": "37.5%",
+          "value_before": "89.8%",
+          "formatted": "−0.8 pts",
+          "share_of_change": 0.2454757946333209
+        },
+        {
+          "label": "RT0052",
+          "contribution_pts": -0.7724281073545306,
+          "count_now": 2,
+          "count_before": 1,
+          "value_now": "13.6%",
+          "value_before": "93.1%",
+          "formatted": "−0.8 pts",
+          "share_of_change": 0.2296316915407603
+        },
+        {
+          "label": "RT0093",
+          "contribution_pts": -0.7321537340862824,
+          "count_now": 5,
+          "count_before": 6,
+          "value_now": "64.1%",
+          "value_before": "83.7%",
+          "formatted": "−0.7 pts",
+          "share_of_change": 0.2176587035419082
+        }
+      ]
+    }
+  ],
   "concentration": {
     "warehouse": {
       "concentrated": false,

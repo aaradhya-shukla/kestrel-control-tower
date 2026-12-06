@@ -25,6 +25,7 @@ from app.core.periods import Period, complete_weeks, previous_period, resolve_pe
 from app.services.metric_service import built_at, compute_metric, get_metric
 
 DIMENSIONS = ("order_status", "warehouse", "route")  # never short_reason_code (F-14)
+DIMENSION_LABELS = {"order_status": "Order status", "warehouse": "Warehouse", "route": "Route"}
 TOP = 3
 
 
@@ -208,8 +209,17 @@ def explain_change(
             "sd": floor["sd"],
             "weeks": floor["weeks"],
         },
+        "headline": headline,
         "meaningful": meaningful,
+        # one sentence for the front page; the UI shows it as given
+        "verdict": (
+            f"Beyond normal variation (±{floor['value']:.1f}{unit})."
+            if meaningful
+            else f"Within normal variation (±{floor['value']:.1f}{unit}): no change to explain."
+        ),
         "drivers": {},
+        # the drivers again, in display order with a label per dimension (empty within the floor)
+        "decomposition": [],
         "concentration": {},
         "no_stock_cancellations": None,
         "as_of": dates.as_of.isoformat(),
@@ -237,6 +247,9 @@ def explain_change(
             e["share_of_change"] = e["contribution_pts"] / change
         # drivers: the largest contributions in the direction of the change
         result["drivers"][by] = [e for e in entries if e["contribution_pts"] * change > 0][:TOP]
+        result["decomposition"].append(
+            {"dimension": by, "label": DIMENSION_LABELS[by], "drivers": result["drivers"][by]}
+        )
         if by != "order_status":
             result["concentration"][by] = _concentration(entries, change, by)
 

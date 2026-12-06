@@ -20,6 +20,8 @@ def test_change_beyond_the_noise_floor(west_last_week):
     assert r["noise_floor"]["value"] == pytest.approx(2 * 1.19, abs=0.05)
     assert r["noise_floor"]["weeks"] == 77
     assert r["meaningful"] is True
+    assert r["verdict"] == "Beyond normal variation (±2.4 pts)."
+    assert r["decomposition"][0]["drivers"][0]["label"] == "CANCELLED"
 
 
 def test_no_stock_cancellations_drive_it_and_are_spread(west_last_week):
